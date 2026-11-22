@@ -1604,6 +1604,35 @@
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
 ### Worktree: `order` — EMAIL GUARANTEE DEPLOYED to trovemo.com 2026-11-15 15:08 UTC (image `litemall/order:build-a2163b9ef`, rollback tag `pre-20261115`; storefront half deployed 15:02 UTC); `verify.sh` green; first live refusal not yet seen
+- **Status 2026-11-22 — HONEST TRACKING + LOCAL-CARRIER MAIL: BUILT, MERGED (master
+  `23984f365`), DEPLOY PREPARED, NOT SHIPPED.** Trigger: prod order 11 got "shipped" (13 Nov) and
+  "delivered" (20 Nov) mails while the parcel sat in customs, and the order page named no carrier.
+  Order commits `694f1c668` + `d9249e43e` + `23984f365`, storefront `88f62bcca`. No migration.
+  1. Order page payload (`/srv/order/{id}/tracking`): CJ `routes[]` as events with location,
+     last-mile carrier phone/email, `trackingUrl` (`TrackingLinkBuilder`,
+     `litemall.order.tracking-url-template`, default 17track; blank = default, `none` = no link).
+  2. `AutoConfirmOrderScheduler`: a CJ order past the window closes only when CJ tracking says
+     delivered (`CjTrackingSnapshot.isDelivered`, status or newest hop STARTS with "delivered"),
+     else at `LITEMALL_ORDER_CJ_AUTO_CONFIRM_MAX_DAYS` (45; ≤ window = old calendar behaviour).
+     ⚠ The "delivered" wording is a guess — no delivered CJ payload has been seen yet.
+  3. `LocalCarrierNoticeScheduler` (hourly, first run 2 min after boot) + `LocalCarrierNoticeService`:
+     the first time CJ names `lastMileCarrier` for a SHIPPED CJ order, ONE mail `local-carrier`
+     ("<carrier> will deliver your parcel": local tracking number, phone, email, link). Marker =
+     timeline hop `local_carrier` (no schema); told orders cost no CJ call. Kill switch
+     `LITEMALL_ORDER_CJ_LOCAL_CARRIER_NOTICE`. The mail states an assignment, never an arrival.
+  4. Shipped mail for CJ orders: "International tracked shipping" (not `equick_Standard`),
+     tracking link, promise of the carrier mail. Automatic delivered mail no longer claims a
+     carrier report.
+  ⚠ docker compose ends `${VAR:-default}` at the FIRST `}` — a default containing
+  `{trackNumber}` appends a stray brace to any value set in `.env.prod`; the passthrough is
+  `${LITEMALL_ORDER_TRACKING_URL_TEMPLATE:-}` for that reason.
+  Suite **464 run / 0 failures**; storefront jest 69 suites / 525 tests; dev boot :18085 clean.
+  NOT proven: the sweep against live CJ (first proof = order 11), how the storefront timeline
+  words the `local_carrier` hop; the order page still shows the raw CJ channel as carrier.
+  **Deploy = USER-SIDE, order first:** `bash ~/litemall-deploys/order-local-carrier/ship.sh`
+  (jar sha `7f9bc889…`, tag `pre-20261122`), then `~/litemall-deploys/gwapi-tracking-panel/ship.sh`
+  (jar sha `091b0ffe…`), `verify.sh` after each, then `~/litemall-deploys/order11-reopen/reopen.sh`
+  (dry run, then `--apply`; refuses unless the new order image is running).
 - **Status 2026-11-15 15:08 UTC — BOTH HALVES DEPLOYED (user ran the two `ship.sh`).**
   Storefront 15:02 UTC: `litemall/gateway-api:build-a2163b9ef`, healthy in 15 s, image jar ==
   shipped jar, public edge serves `main.d72dc300…` carrying "Your order has not been placed".
