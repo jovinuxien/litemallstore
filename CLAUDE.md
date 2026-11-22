@@ -1603,7 +1603,22 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — EMAIL GUARANTEE DEPLOYED to trovemo.com 2026-11-15 15:08 UTC (image `litemall/order:build-a2163b9ef`, rollback tag `pre-20261115`; storefront half deployed 15:02 UTC); `verify.sh` green; first live refusal not yet seen
+### Worktree: `order` — HONEST TRACKING + LOCAL-CARRIER MAIL DEPLOYED to trovemo.com 2026-11-22 (order 06:54 UTC, storefront 07:04 UTC; rollback tags `pre-20261122-tracking` / `pre-20261122`); order 11 reopened to 301; first local-carrier mail not yet seen
+- **Status 2026-11-22 07:1x UTC — BOTH HALVES DEPLOYED, ORDER 11 REOPENED (user ran the scripts).**
+  Order 06:54 UTC: jar from `23984f365` wrapped on `pre-20261122-tracking`, healthy in 20 s, running
+  jar == shipped, env inside the container CJ_MAX_DAYS=45 LOCAL_CARRIER_NOTICE=true
+  TRACKING_TEMPLATE=[] (blank = 17track default), 0 SQL DEBUG lines, only ERROR = the pre-existing
+  `/app/storage`, 461 MiB / 1 GiB. This order jar contains `OrderAdminDeleteService`, so it REPLACES
+  the `order-admin-delete` bundle's order jar — never ship that one after it. Storefront 07:04 UTC:
+  jar identical, new strings present en/sv/da, bundle `main.074578dec4b1ac1a3db3.js`, 0 errors,
+  435 MiB. The storefront image replaced one from 2026-11-15 15:02, so it also carries the
+  display-currency stage A code (expected OFF until `activate.sh`; not re-checked live).
+  `order11-reopen/reopen.sh --apply`: `orders_changed 1`, order 11 now 301, confirm_time NULL, one
+  `manual_correction` hop. NOT yet seen: the hourly local-carrier sweep telling order 11 about
+  CityMail (`docker logs litemall-prod-order-1 2>&1 | grep -E 'Local-carrier|local_carrier'`, plus a
+  `local-carrier` row in `litemall_mail_outbox`); CJ's real "delivered" wording against
+  `isDelivered`. Known gaps: the order page still shows `equick_Standard` as carrier; if CJ names
+  the carrier before its local number the one mail goes out without the number.
 - **Status 2026-11-22 — HONEST TRACKING + LOCAL-CARRIER MAIL: BUILT, MERGED (master
   `23984f365`), DEPLOY PREPARED, NOT SHIPPED.** Trigger: prod order 11 got "shipped" (13 Nov) and
   "delivered" (20 Nov) mails while the parcel sat in customs, and the order page named no carrier.
