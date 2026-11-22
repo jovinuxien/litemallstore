@@ -1630,7 +1630,9 @@
   NOT proven: the sweep against live CJ (first proof = order 11), how the storefront timeline
   words the `local_carrier` hop; the order page still shows the raw CJ channel as carrier.
   **Deploy = USER-SIDE, order first:** `bash ~/litemall-deploys/order-local-carrier/ship.sh`
-  (jar sha `7f9bc889…`, tag `pre-20261122`), then `~/litemall-deploys/gwapi-tracking-panel/ship.sh`
+  (jar sha `7f9bc889…`, VPS dir `/root/deploy-20261122-order-tracking`, tag `pre-20261122-tracking`;
+  the jar also holds the admin order delete, so it REPLACES `~/litemall-deploys/order-admin-delete` —
+  never ship that one after this), then `~/litemall-deploys/gwapi-tracking-panel/ship.sh`
   (jar sha `091b0ffe…`), `verify.sh` after each, then `~/litemall-deploys/order11-reopen/reopen.sh`
   (dry run, then `--apply`; refuses unless the new order image is running).
 - **Status 2026-11-15 15:08 UTC — BOTH HALVES DEPLOYED (user ran the two `ship.sh`).**
