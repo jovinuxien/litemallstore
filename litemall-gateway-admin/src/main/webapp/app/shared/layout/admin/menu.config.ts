@@ -101,6 +101,8 @@ export const ADMIN_MENU: MenuGroup[] = [
       // On-page SEO: over-length product titles (goods-management seo backend).
       { path: '/admin/goods/seo-titles', title: 'SEO titles', wired: true },
       // Wave 14: inventory governance (goods-management insight backend).
+      // Which on-sale products CJ can deliver to our markets (goods-management insight backend).
+      { path: '/admin/goods/deliverability', title: 'Deliverability', wired: true },
       { path: '/admin/goods/retire', title: 'Retirement', wired: true },
       { path: '/admin/goods/arrivals', title: 'New arrivals', wired: true },
       { path: '/admin/goods/comment', title: 'Comments', wired: true },

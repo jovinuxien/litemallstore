@@ -387,6 +387,76 @@ const toDetail = (d?: IInsightGoodsDetail): IInsightGoodsDetail | undefined =>
     deals: (d.deals ?? []).map(x => toDeal(x as unknown as Raw)),
   };
 
+// ---- Deliverability (goods-management /insight/deliverability) --------------
+// Which on-sale products CJ can deliver to the countries we sell to, inferred
+// from the product type and stock countries enrichment captures. `unknown` is
+// its own bucket: a product not yet looked at is never counted either way.
+export type DeliverabilityStatus = 'deliverable' | 'restricted' | 'undeliverable' | 'removed' | 'unknown';
+
+export interface IDeliverabilityRow {
+  goodsId: number;
+  name?: string;
+  picUrl?: string;
+  retailPrice?: number | null;
+  productType?: string | null;
+  warehouseCountries: string[];
+  packingWeightG?: number | null;
+  enrichedTime?: string | null;
+  status: DeliverabilityStatus;
+  deliverableTo: string[];
+  notDeliverableTo: string[];
+  reason?: string;
+  remedy?: string | null;
+}
+
+export interface IDeliverabilityReport {
+  markets: string[];
+  supplierLanes: Record<string, string[]>;
+  lanesMeasuredOn?: string;
+  basis?: string;
+  totals: {
+    onSale: number;
+    classified: number;
+    /** null when nothing is on sale — never 0 as a stand-in. */
+    coveragePct: number | null;
+    deliverable: number;
+    restricted: number;
+    undeliverable: number;
+    removed: number;
+    unknown: number;
+  };
+  blockedByOrigin: { origin: string; count: number }[];
+  list: IDeliverabilityRow[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+export interface ProposeUndeliverableCommand {
+  statuses?: DeliverabilityStatus[];
+  goodsIds?: number[];
+  /** The server treats anything but an explicit false as a dry run. */
+  dryRun: boolean;
+}
+
+export interface IProposeUndeliverableResult {
+  dryRun: boolean;
+  statuses: string[];
+  matched: number;
+  proposed: number;
+  alreadyDecided: number;
+  byStatus: Record<string, number>;
+}
+
+const toDeliverabilityRow = (r: Raw): IDeliverabilityRow =>
+  ({
+    ...r,
+    warehouseCountries: Array.isArray(r.warehouseCountries) ? r.warehouseCountries : [],
+    deliverableTo: Array.isArray(r.deliverableTo) ? r.deliverableTo : [],
+    notDeliverableTo: Array.isArray(r.notDeliverableTo) ? r.notDeliverableTo : [],
+  }) as IDeliverabilityRow;
+
 // ---- Seasonal candidacy (goods-management /insight/season-*) ----------------
 // Publishing is automatic, so there is no approve: an admin vetoes a product
 // for a season (dismiss) or undoes that (restore), and tunes the rules.
@@ -461,7 +531,7 @@ export const insightApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Categories', 'InsightGoods', 'Candidates', 'RetireCandidates', 'MarginOverrides', 'PromoCandidates', 'SearchStats', 'SeasonRules', 'SeasonCandidates'],
+  tagTypes: ['Categories', 'InsightGoods', 'Candidates', 'RetireCandidates', 'MarginOverrides', 'PromoCandidates', 'SearchStats', 'SeasonRules', 'SeasonCandidates', 'Deliverability'],
   endpoints: builder => ({
     // Sorted potentialProfit desc by the server; L1 roots with on-sale goods only.
     getInsightCategories: builder.query<{ list: ICategoryInsight[] }, void>({
@@ -556,6 +626,24 @@ export const insightApi = createApi({
     dismissRetireCandidate: builder.mutation<ApiEnvelope<unknown>, { goodsId: number }>({
       query: ({ goodsId }) => ({ url: `/retire-candidates/${goodsId}/dismiss`, method: 'POST' }),
       invalidatesTags: ['RetireCandidates'],
+    }),
+    // ---- Deliverability ---------------------------------------------------
+    // Omitted status = every problem status (undeliverable, removed, restricted).
+    getDeliverability: builder.query<IDeliverabilityReport | undefined, { status?: DeliverabilityStatus; page: number; limit: number }>({
+      query: ({ status, page, limit }) => ({ url: '/deliverability', params: { ...(status ? { status } : {}), page, limit } }),
+      transformResponse: (r: ApiEnvelope<IDeliverabilityReport>) =>
+        r?.data && {
+          ...r.data,
+          blockedByOrigin: r.data.blockedByOrigin ?? [],
+          list: (r.data.list ?? []).map(x => toDeliverabilityRow(x as unknown as Raw)),
+        },
+      providesTags: ['Deliverability'],
+    }),
+    // Files PROPOSALS in the retirement pipeline; nothing goes off sale until
+    // they are approved there. A dry run writes nothing and invalidates nothing.
+    proposeUndeliverable: builder.mutation<ApiEnvelope<IProposeUndeliverableResult>, ProposeUndeliverableCommand>({
+      query: body => ({ url: '/deliverability/propose-retire', method: 'POST', body }),
+      invalidatesTags: (_res, _err, arg) => (arg.dryRun ? [] : ['Deliverability', 'RetireCandidates']),
     }),
     // ---- Wave 14: arrivals windows ----------------------------------------
     getArrivals: builder.query<IArrivalsInsight, { runs: 1 | 2 }>({
@@ -666,4 +754,6 @@ export const {
   useDismissSeasonCandidateMutation,
   useRestoreSeasonCandidateMutation,
   useRunSeasonCandidatesMutation,
+  useGetDeliverabilityQuery,
+  useProposeUndeliverableMutation,
 } = insightApi;

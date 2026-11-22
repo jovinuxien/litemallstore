@@ -206,6 +206,10 @@ public class CjSnapshotSyncService {
         row.setImageUrl(p.getProductImage());
         row.setDescription(description(p));
         row.setBrand(null); // CJ has no brand for most items; brand facet stays sparse (acceptable)
+        // V65: when the list response names the product type, keep it — the deliverability report
+        // then covers the whole mirrored catalogue without waiting for the enrichment rotation.
+        // Null when CJ omits it; the upsert COALESCEs, so nothing captured earlier is lost.
+        row.setProductType(CjDetailEnrichmentService.productTypeOf(p.getProductType()));
 
         // Wave 12: persist the raw USD cost (range lower bound) alongside the marked-up retail.
         // Wave 14: margin resolves per category (the L1 override else global) via the CJ leaf.

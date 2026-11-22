@@ -323,6 +323,12 @@ public class CjDetailEnrichmentService {
         // response leaves both NULL, so "never probed" stays distinguishable from "no EU stock".
         row.setEuStockNum(euSink.euStockNum());
         row.setWarehouseCountries(euSink.warehouseCountries());
+        // V65: CJ's product type decides WHERE this product can be delivered (a supplier-shipped
+        // product only leaves on its stock country's domestic lanes), and the packing weight is
+        // what its shipping costs. Both ride the detail response already in hand; blank ⇒ null so
+        // the enrich statement's COALESCE keeps an earlier capture.
+        row.setProductType(productTypeOf(d.getProductType()));
+        row.setPackingWeightG(weightGrams(d.getPackingWeight()));
 
         row.setVariantsJson(writeJson(variantMaps));
         row.setAttributesJson(writeJson(attributesOf(d)));
@@ -515,6 +521,41 @@ public class CjDetailEnrichmentService {
             }
         }
         return any ? sum : config.getDefaultStock();
+    }
+
+    /** CJ productType, upper-cased and column-width safe; null when CJ sent nothing usable. */
+    static String productTypeOf(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String t = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if (t.isEmpty() || "NULL".equals(t) || "{}".equals(t)) {
+            return null;
+        }
+        return t.length() > 63 ? t.substring(0, 63) : t;
+    }
+
+    /**
+     * CJ weights arrive as strings: {@code "5500"}, {@code "60.00"} or a range {@code "50-200"}.
+     * Returns grams, taking the UPPER bound of a range (shipping is priced on what the heaviest
+     * variant weighs). Null — never 0 — when nothing parses or the value is not positive.
+     */
+    static Integer weightGrams(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        double max = 0;
+        for (String part : raw.split("-")) {
+            try {
+                max = Math.max(max, Double.parseDouble(part.trim()));
+            } catch (NumberFormatException ex) {
+                // one unreadable bound does not void the other
+            }
+        }
+        if (max <= 0 || max > 10_000_000) {
+            return null;
+        }
+        return (int) Math.round(max);
     }
 
     /**

@@ -64,6 +64,16 @@ public class LitemallCjProduct {
      */
     private Integer delistedStrikes;
 
+    /**
+     * V65: CJ's productType at the last enrichment. A {@code SUPPLIER_SHIPPED_PRODUCT} leaves from
+     * the supplier's own warehouse on that warehouse's domestic lanes only, so together with
+     * {@link #warehouseCountries} it decides where the product can be delivered. NULL = not
+     * captured yet — never read it as "ordinary".
+     */
+    private String productType;
+    /** V65: CJ packing weight in grams (upper bound of a range). NULL = not captured, NOT zero. */
+    private Integer packingWeightG;
+
     public String getPid() {
         return pid;
     }
@@ -294,5 +304,21 @@ public class LitemallCjProduct {
 
     public void setDelistedStrikes(Integer delistedStrikes) {
         this.delistedStrikes = delistedStrikes;
+    }
+
+    public String getProductType() {
+        return productType;
+    }
+
+    public void setProductType(String productType) {
+        this.productType = productType;
+    }
+
+    public Integer getPackingWeightG() {
+        return packingWeightG;
+    }
+
+    public void setPackingWeightG(Integer packingWeightG) {
+        this.packingWeightG = packingWeightG;
     }
 }

@@ -280,6 +280,19 @@ litemall:
     # cost/retail persist in the store currency. 1.0 = identity; prod sets the real
     # rate at the EUR flip together with LITEMALL_GOODS_CURRENCY=EUR.
     fx-usd-eur: ${LITEMALL_FX_USD_EUR:1.0}
+  cj:
+    # Deliverability report (admin Insight → Deliverability). Which on-sale products CJ can
+    # deliver, inferred from the product type and stock countries enrichment captures (V65) — no
+    # CJ call. Explicit placeholders + prod compose passthroughs; recreate only.
+    deliverability:
+      # Countries we sell to.
+      markets: ${LITEMALL_CJ_DELIVERABILITY_MARKETS:SE,DE,DK,FR}
+      # CJ product types that leave from the supplier's own warehouse.
+      supplier-shipped-types: ${LITEMALL_CJ_DELIVERABILITY_SUPPLIER_TYPES:SUPPLIER_SHIPPED_PRODUCT}
+      # Measured lanes for supplier-shipped stock, ORIGIN=DEST,DEST;ORIGIN=DEST. A stock country
+      # missing here reaches nowhere (fail closed). Default = the 2026-11-15 freight probe.
+      supplier-lanes: ${LITEMALL_CJ_DELIVERABILITY_SUPPLIER_LANES:DE=DE;ES=DE,DK,FR}
+      lanes-measured-on: ${LITEMALL_CJ_DELIVERABILITY_LANES_MEASURED_ON:2026-11-15}
   comment:
     # F17 (2026-09-13): POST /srv/comment/post accepts a review only against an unreviewed
     # DELIVERED order line of that goods bought by the caller, and stamps the line

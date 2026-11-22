@@ -2158,7 +2158,30 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — F17 reviews + Wave-28 origin endpoint DEPLOYED to trovemo.com 2026-11-04 (image `build-9682b298f`, rollback tag `pre-20261104`); no active assignment
+### Worktree: `goods-management` — deliverability report (V65) BUILT 2026-11-22 on the branch, NOT merged, NOT deployed; prod still on image `build-9682b298f`
+- **Status 2026-11-22 — DELIVERABILITY REPORT BUILT (user-commissioned from the order session;
+  landed-cost plan "stop selling what cannot be delivered").** Contract + limits:
+  `litemall-goods-management/docs/spec-deliverability-2026-11-22.md`; user report
+  `doc/cj-deliverability-report-2026-11-22.pdf`. NOT merged, NOT deployed.
+  **V65** adds `product_type` + `packing_weight_g` to `litemall_cj_product` (CJ sent both all
+  along; they were parsed and discarded), written by detail enrichment and, for the type, by the
+  nightly list upsert when CJ sends it — no new CJ call. `DeliverabilityPolicy` (pure) classifies
+  every on-sale CJ good as deliverable / restricted / undeliverable / removed / unknown from the
+  type + `warehouse_countries` against configured supplier lanes
+  (`LITEMALL_CJ_DELIVERABILITY_MARKETS`, `…_SUPPLIER_LANES`, default `DE=DE;ES=DE,DK,FR` = the
+  2026-11-15 probe; yml placeholders + prod compose passthroughs). Endpoints
+  `GET /srv/private/admin/insight/deliverability` and `POST …/deliverability/propose-retire`
+  (dry run by default; files PROPOSALS in the retirement pipeline, never an off-sale). Admin page
+  `/admin/goods/deliverability` (built on THIS branch because the gateway-admin worktree had a
+  live session; touches `insightApi.ts`, `menu.config.ts`, `admin-routes.tsx` + two new files).
+  Tests: litemall-db **27 / 0**, goods-management **656 run / 0 failures / 8 skipped** (was
+  632), admin jest **20 suites / 220 tests**, tsc 0. Dev boot alone on :8082 with CJ creds unset:
+  **dev DB is now at V65**, Started, endpoint 401-gated. ⚠ NOT proven with a signed-in admin or
+  with any non-`unknown` row (dev has 0 captured types). ⚠ Coverage starts at zero in prod:
+  200 enrichments a night against ~19,500 on sale is ~14 weeks unless the list response carries
+  the type (unverified) or the batch is raised. Deploy = goods-management + gateway-admin
+  containers, V65 additive. RAISED: order per-origin quote/placement (Wave 28 order half) is what
+  makes `restricted` goods sellable; the checkout still accepts blocked products.
 - **Status 2026-11-05 03:30 UTC — MEMORY PRESSURE FOUND, NEXT STEP SAVED (MAIN).** The junk-brand
   cleanup is done (see below). Checked goods-management after the catalog refreshes: BOTH big runs on
   the new image completed cleanly (startup 21:09–21:30 UTC: 378 new / 1,775 updated, promoted 85,735,

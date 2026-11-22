@@ -93,6 +93,11 @@ public class LitemallCjProductService {
         return cjProductMapper.selectEuStockedPids();
     }
 
+    /** V65: on-sale CJ goods with product type, stock countries, weight and delisting strikes. */
+    public java.util.List<java.util.Map<String, Object>> onSaleDeliverabilityRows() {
+        return cjProductMapper.selectOnSaleDeliverabilityRows();
+    }
+
     public java.util.List<java.util.Map<String, Object>> euSurvivalByRoot() {
         return cjProductMapper.selectEuSurvivalByRoot();
     }

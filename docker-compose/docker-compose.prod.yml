@@ -744,6 +744,11 @@ services:
       # goods went live and the homepage started advertising emptied categories again. Applies to
       # NEW goods only, so /insight/narrow/restore still works. Clear it to un-narrow.
       LITEMALL_GOODS_ANCHOR_CATEGORY_IDS: ${LITEMALL_GOODS_ANCHOR_CATEGORY_IDS:-}
+      # Deliverability report (admin Insight): the countries we sell to and the supplier lanes
+      # measured by the freight probe. Passthroughs added WITH the feature; recreate only.
+      LITEMALL_CJ_DELIVERABILITY_MARKETS: ${LITEMALL_CJ_DELIVERABILITY_MARKETS:-SE,DE,DK,FR}
+      LITEMALL_CJ_DELIVERABILITY_SUPPLIER_LANES: "${LITEMALL_CJ_DELIVERABILITY_SUPPLIER_LANES:-DE=DE;ES=DE,DK,FR}"
+      LITEMALL_CJ_DELIVERABILITY_LANES_MEASURED_ON: ${LITEMALL_CJ_DELIVERABILITY_LANES_MEASURED_ON:-2026-11-15}
       # Now a KNOB, not the fix: logback-spring.xml is profile-scoped since Wave 26 and
       # already runs prod at INFO. Spring's logging.level.* overrides the XML either way,
       # so set this to DEBUG to get per-request and per-SQL detail back temporarily —

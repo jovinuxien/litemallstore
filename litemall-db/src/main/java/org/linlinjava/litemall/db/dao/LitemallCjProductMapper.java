@@ -59,6 +59,9 @@ public interface LitemallCjProductMapper {
      */
     java.util.List<String> selectEuStockedPids();
 
+    /** V65: every on-sale CJ good with the fields the deliverability classifier reads. */
+    java.util.List<java.util.Map<String, Object>> selectOnSaleDeliverabilityRows();
+
     /** Wave 26: CJ explicitly reported no detail for this pid — count it. */
     int recordDelistedStrike(@Param("pid") String pid);
 
