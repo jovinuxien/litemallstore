@@ -2173,7 +2173,18 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — deliverability report (V65) MERGED 2026-11-23 (master `a071c75ce`); deploy bundles PREPARED (`~/litemall-deploys/goods-deliverability`, `gwadmin-deliverability`), user ships them; prod still on image `build-9682b298f`
+### Worktree: `goods-management` — deliverability report (V65) DEPLOYED to trovemo.com 2026-11-23 01:59 UTC (image `build-a071c75ce`, rollback tag `pre-20261123`, prod schema V65); admin half (`~/litemall-deploys/gwadmin-deliverability`) NOT yet shipped
+- **Status 2026-11-23 02:06 UTC — GOODS HALF DEPLOYED (user asked for `ship.sh`; it ran from the
+  session).** Master `236d72894` pushed to `/opt/litemall.git`, checkout refreshed before the
+  recreate, rollback tag `pre-20261123` = the 2026-11-04 image, COPY-only wrap
+  `litemall/goods-management:build-a071c75ce`, healthy in 15 s, Started 9.6 s, **V65 applied (now
+  v65)**. `verify.sh`: running jar == shipped, 4/4 classes + V65 in the nested db jar, env inside
+  the container MARKETS=SE,DE,DK,FR LANES=DE=DE;ES=DE,DK,FR MEASURED=2026-11-15 (floor/anchor/
+  enrich unchanged), 0 ERROR / 0 DEBUG lines, `/insight/deliverability` 401 through the admin edge,
+  storefront probes 200, 1.09 GiB / 1.5 GiB (72%). ⚠ The first verify over ssh hung silently for 5+
+  min while the remote script had already finished — re-run with `-o ServerAliveInterval=10` under
+  `timeout`. NOT shipped: the admin container (the page). NOT seen: any classified row — look after
+  the 03:00 sync / 03:30 enrichment.
 - **Status 2026-11-23 — MERGED, DEPLOY BUNDLES PREPARED, NOT SHIPPED (user said "merge and deploy";
   prod ssh is user-side).** Master merged into the branch (CLAUDE.md only), ref moved with
   `git push . fix/goods-management:master` → `a071c75ce` (code = `ee5609312`). Both jars built on the
