@@ -2173,7 +2173,15 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — deliverability report (V65) DEPLOYED to trovemo.com 2026-11-23 01:59 UTC (image `build-a071c75ce`, rollback tag `pre-20261123`, prod schema V65); admin half (`~/litemall-deploys/gwadmin-deliverability`) NOT yet shipped
+### Worktree: `goods-management` — deliverability report (V65) DEPLOYED to trovemo.com 2026-11-23 (goods 01:59 UTC image `build-a071c75ce`, gateway-admin 02:06 UTC same tag; rollback tags `pre-20261123`; prod schema V65); no classified row seen yet
+- **Status 2026-11-23 02:08 UTC — ADMIN HALF DEPLOYED TOO (user: "merge and deploy").**
+  `gwadmin-deliverability/ship.sh` ran from the session: rollback tag `pre-20261123` = the
+  2026-10-03 admin image (so the 2026-11-22 `gwadmin-season-order-delete` bundle had NEVER been
+  shipped — this jar brings the season panels + order delete live as well; never ship that old
+  bundle now), healthy in 15 s, Started 5.9 s, 0 errors. `verify.sh`: running jar == shipped,
+  bundle `main.b9fdb498.js` served on `/` and carrying the deliverability / season / delete
+  strings, deep link `/admin/goods/deliverability` 200, APIs 401, storefront 200, 333 MiB / 1 GiB.
+  USER-SIDE: click-through of Goods > Deliverability, Season candidates / rules, Delete order.
 - **Status 2026-11-23 02:06 UTC — GOODS HALF DEPLOYED (user asked for `ship.sh`; it ran from the
   session).** Master `236d72894` pushed to `/opt/litemall.git`, checkout refreshed before the
   recreate, rollback tag `pre-20261123` = the 2026-11-04 image, COPY-only wrap
@@ -4037,7 +4045,7 @@
 - **Task — Wave 9.1: storefront trust surfaces (social links, help center,
   customer-service FAQ).** (Merged + deployed 2026-07-25, `3989e2053`.)
 
-### Worktree: `gateway-admin` — season panels + admin order delete MERGED 2026-11-21; deploy bundles PREPARED 2026-11-22 (`~/litemall-deploys/order-admin-delete`, `gwadmin-season-order-delete`), user ships them; no active assignment
+### Worktree: `gateway-admin` — season panels + admin order delete + Goods > Deliverability DEPLOYED 2026-11-23 02:06 UTC (image `build-a071c75ce`, bundle `main.b9fdb498.js`, rollback tag `pre-20261123`); the 2026-11-22 `gwadmin-season-order-delete` bundle is SUPERSEDED, never ship it; no active assignment
 - **Status 2026-11-22 — DEPLOY BUNDLES PREPARED, NOT SHIPPED (user runs them).** Jars built on the
   workstation from master `b55dcd921` in the repo Dockerfile's builder stage (BUILD SUCCESS, SPA
   assertion OK). `~/litemall-deploys/order-admin-delete/` (jar sha256 `d3fcb1bc…`,
