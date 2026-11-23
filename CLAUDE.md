@@ -2173,7 +2173,21 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — deliverability report (V65) BUILT 2026-11-22 on the branch, NOT merged, NOT deployed; prod still on image `build-9682b298f`
+### Worktree: `goods-management` — deliverability report (V65) MERGED 2026-11-23 (master `a071c75ce`); deploy bundles PREPARED (`~/litemall-deploys/goods-deliverability`, `gwadmin-deliverability`), user ships them; prod still on image `build-9682b298f`
+- **Status 2026-11-23 — MERGED, DEPLOY BUNDLES PREPARED, NOT SHIPPED (user said "merge and deploy";
+  prod ssh is user-side).** Master merged into the branch (CLAUDE.md only), ref moved with
+  `git push . fix/goods-management:master` → `a071c75ce` (code = `ee5609312`). Both jars built on the
+  workstation in the repo Dockerfile's builder stage (BUILD EXIT 0, SPA assertion OK).
+  `~/litemall-deploys/goods-deliverability/` (jar sha256 `a3e8f11e…`, V65 in the nested litemall-db,
+  booted alone on dev :8082 with CJ creds unset: Flyway validated, Started 31 s, new endpoint 401,
+  PDP detail 200; stopped) and `~/litemall-deploys/gwadmin-deliverability/` (jar sha256 `efaf5ade…`,
+  bundle `main.b9fdb498.js`; contains the season panels + order delete too, so it REPLACES
+  `gwadmin-season-order-delete`). VPS dirs `/root/deploy-20261123-{goods,gwadmin}`, rollback tag
+  `pre-20261123`. **Goods FIRST** (pushes master, checkout refresh before the recreate, V65 at
+  boot, refuses 02–05 UTC), then gateway-admin; `verify.sh` after each. NOT proven: the page with
+  a signed-in admin; any classified row (coverage starts at zero; whether CJ's list response
+  carries `productType` shows after the first 03:00 sync). Open: the container's 1536 MB limit
+  (98.7% on 2026-11-05) — V65 does not change it, verify.sh prints memory.
 - **Status 2026-11-22 — DELIVERABILITY REPORT BUILT (user-commissioned from the order session;
   landed-cost plan "stop selling what cannot be delivered").** Contract + limits:
   `litemall-goods-management/docs/spec-deliverability-2026-11-22.md`; user report
