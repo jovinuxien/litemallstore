@@ -216,6 +216,9 @@ litemall:
       # (container recreate only).
       local-carrier-notice-enabled: ${LITEMALL_ORDER_CJ_LOCAL_CARRIER_NOTICE:true}
       local-carrier-notice-sweep-ms: ${LITEMALL_ORDER_CJ_LOCAL_CARRIER_NOTICE_SWEEP_MS:3600000}
+      # CJ can name the local carrier before its tracking number. The one-time mail waits
+      # this long for the number, then goes out without it. 0 = never wait.
+      local-carrier-number-wait-hours: ${LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS:48}
       # usd (default) = convert EUR→USD with the inverse of litemall.order.fx-usd-eur
       # (every amount CJ returns is documented USD; the docs are silent on shopAmount —
       # ask CJ support, then flip here if they say "store currency"); store = send the

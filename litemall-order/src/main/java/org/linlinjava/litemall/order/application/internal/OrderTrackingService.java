@@ -68,6 +68,9 @@ public class OrderTrackingService {
         return orderRepository.findById(orderId).map(this::build).orElse(null);
     }
 
+    /** Same wording as the shipped mail ({@code CustomerMailEnqueueListener.CJ_CARRIER_LABEL}). */
+    static final String CJ_CARRIER_LABEL = CustomerMailEnqueueListener.CJ_CARRIER_LABEL;
+
     static final String STATUS_TRACKING_PENDING = "TRACKING_PENDING";
 
     private TrackingDtoResponse build(LitemallOrderAggregate order) {
@@ -82,6 +85,7 @@ public class OrderTrackingService {
                     .shipped(shipped)
                     .status(shipped ? STATUS_TRACKING_PENDING : "NOT_SHIPPED")
                     .carrier(order.getShipChannel())
+                    .carrierLabel(shipped ? carrierLabel(order, null, order.getShipChannel()) : null)
                     .events(List.of())
                     .build();
         }
@@ -115,6 +119,7 @@ public class OrderTrackingService {
                 .shipped(true)
                 .status(null)
                 .carrier(order.getShipChannel())
+                .carrierLabel(carrierLabel(order, null, order.getShipChannel()))
                 .trackNumber(trackNumber)
                 .events(List.of())
                 .note(note)
@@ -141,6 +146,7 @@ public class OrderTrackingService {
                 .shipped(true)
                 .status(cj.getTrackingStatus())
                 .carrier(StringUtils.hasText(cj.getCarrier()) ? cj.getCarrier() : order.getShipChannel())
+                .carrierLabel(carrierLabel(order, cj.getLastMileCarrier(), null))
                 .trackNumber(trackNumber)
                 .origin(cj.getOrigin())
                 .destination(cj.getDestination())
@@ -164,9 +170,23 @@ public class OrderTrackingService {
                 .status(snapshot.getStatus())
                 .carrier(StringUtils.hasText(snapshot.getCarrier())
                         ? snapshot.getCarrier() : order.getShipChannel())
+                .carrierLabel(carrierLabel(order, null, StringUtils.hasText(snapshot.getCarrier())
+                        ? snapshot.getCarrier() : order.getShipChannel()))
                 .trackNumber(trackNumber)
                 .events(events)
                 .build();
+    }
+
+    /**
+     * What a customer should read as "the carrier". A CJ order's raw channel is CJ's
+     * internal line name, so it is never shown: the last-mile carrier when CJ has named
+     * one, else the same wording as the shipped mail. Local orders show their own carrier.
+     */
+    private static String carrierLabel(LitemallOrderAggregate order, String lastMileCarrier, String localCarrier) {
+        if (order.isCjFulfilled()) {
+            return StringUtils.hasText(lastMileCarrier) ? lastMileCarrier.trim() : CJ_CARRIER_LABEL;
+        }
+        return blankToNull(localCarrier);
     }
 
     private static String blankToNull(String value) {

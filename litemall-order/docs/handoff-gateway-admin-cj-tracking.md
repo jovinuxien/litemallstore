@@ -103,3 +103,22 @@ CJ-side status: CREATED / IN_CART / UNPAID / UNSHIPPED / SHIPPED / DELIVERED /
 CANCELLED — null for local orders and pre-Wave-3 CJ orders). The order timeline
 (customer `GET /srv/order/{orderId}/timeline`) records every CJ status hop as a
 changeType `cj_sync` entry.
+
+## Addendum 2026-11-28 — `carrierLabel` and the `local_carrier_seen` hop
+
+Both tracking endpoints (`GET /srv/order/{id}/tracking`, admin twin) gain one ADDITIVE field:
+
+- `carrierLabel` (string, omitted when there is nothing to show) — the carrier name to SHOW.
+  CJ orders: the last-mile carrier once CJ names one (`"CityMail"`), otherwise
+  `"International tracked shipping"` (the shipped mail's wording). Local orders: equal to
+  `carrier`. `carrier` itself is unchanged and for CJ orders stays CJ's internal channel
+  (`"equick_Standard"`) — do not show it to a customer when `carrierLabel` is present.
+
+The order timeline can carry a new hop type `local_carrier_seen` ("Local carrier assigned:
+X — local tracking number to follow"): CJ named the carrier before its tracking number, and
+the one-time `local-carrier` mail is waiting for the number (up to
+`LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS`, default 48; 0 = never wait). It is
+followed by the existing `local_carrier` hop when the mail goes out.
+
+RAISED for gateway-api: `TrackingPanel.tsx` should render `carrierLabel` in place of
+`carrier` when present, and word the `local_carrier_seen` hop.

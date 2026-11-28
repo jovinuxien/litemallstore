@@ -97,6 +97,8 @@ class OrderTrackingServiceTest {
         assertTrue(dto.isShipped());
         assertEquals("In transit", dto.getStatus());
         assertEquals("YunExpress", dto.getCarrier());
+        // The raw CJ channel is never the customer-facing name once a local carrier is known.
+        assertEquals("PostNord", dto.getCarrierLabel());
         assertEquals("CJPKL123", dto.getTrackNumber());
         assertEquals("CN", dto.getOrigin());
         assertEquals("SE", dto.getDestination());
@@ -130,6 +132,7 @@ class OrderTrackingServiceTest {
         assertEquals("HEL", dto.getEvents().get(0).getLocation());
         assertNull(dto.getEvents().get(1).getLocation()); // blank location is omitted, not ""
         assertEquals("CityMail", dto.getLastMileCarrier());
+        assertEquals("CityMail", dto.getCarrierLabel());
         assertEquals("0771-40 60 40", dto.getLastMileCarrierPhone());
         assertNull(dto.getLastMileCarrierEmail());
         assertEquals("https://t.17track.net/en#nums=EQKPT861YQ", dto.getTrackingUrl());
@@ -156,6 +159,7 @@ class OrderTrackingServiceTest {
         assertTrue(dto.isShipped());
         assertNull(dto.getStatus());
         assertEquals("CJPacket Ordinary", dto.getCarrier());
+        assertEquals("International tracked shipping", dto.getCarrierLabel());
         assertEquals("CJPKL123", dto.getTrackNumber());
         assertTrue(dto.getEvents().isEmpty());
         // The CJ branch stays byte-identical to Wave 3: no note, even without CJ data.
@@ -254,5 +258,18 @@ class OrderTrackingServiceTest {
         assertEquals(OrderTrackingService.STATUS_TRACKING_PENDING, dto.getStatus());
         assertEquals("CJPacket Ordinary", dto.getCarrier());
         assertTrue(dto.getEvents().isEmpty());
+    }
+
+    @Test
+    void cjOrder_beforeCjNamesALocalCarrier_labelsTheCarrierLikeTheShippedMail_rawChannelKept() {
+        when(orderRepository.findByIdAndUserId(USER, ORDER))
+                .thenReturn(order(LitemallOrderAggregate.SOURCE_CJ, "EQK1", "equick_Standard"));
+        when(trackingFacade.trackInfo("EQK1")).thenReturn(Optional.of(new CjTrackingSnapshot(
+                "EQK1", "equick_Standard", "CN", "SE", "8-15", null, "In transit", " ", null)));
+
+        TrackingDtoResponse dto = service.getTrackingForUser(USER, ORDER);
+
+        assertEquals("equick_Standard", dto.getCarrier());
+        assertEquals("International tracked shipping", dto.getCarrierLabel());
     }
 }

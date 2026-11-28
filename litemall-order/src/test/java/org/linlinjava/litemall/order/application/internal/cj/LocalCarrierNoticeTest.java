@@ -37,7 +37,7 @@ class LocalCarrierNoticeTest {
     private final CjTrackingFacade tracking = mock(CjTrackingFacade.class);
     private final CjTokenService token = mock(CjTokenService.class);
 
-    private final LocalCarrierNoticeService service = new LocalCarrierNoticeService(history, publisher);
+    private final LocalCarrierNoticeService service = new LocalCarrierNoticeService(history, publisher, 48);
 
     private LocalCarrierNoticeScheduler scheduler() {
         LocalCarrierNoticeScheduler s = new LocalCarrierNoticeScheduler(orderRepository, tracking, service, token);
@@ -112,6 +112,82 @@ class LocalCarrierNoticeTest {
         verifyNoMoreInteractions(publisher);
     }
 
+    private static LitemallOrderStatusChange seenHop(int orderId, LocalDateTime when) {
+        return new LitemallOrderStatusChange(new LitemallOrderId(orderId), LitemallOrderStatus.SHIPPED,
+                LitemallOrderStatus.SHIPPED, LocalCarrierNoticeService.SEEN_CHANGE_TYPE, "x", "system", when);
+    }
+
+    @Test
+    void carrierNamedWithoutItsNumber_firstSighting_recordsTheSightingAndSendsNoMail() {
+        LitemallOrderAggregate o = order(11, "cj", "EQK1");
+        when(history.findByOrderId(any())).thenReturn(List.of(hop(11, "ship")));
+
+        assertThat(service.tellIfAssigned(o, snapshot("CityMail", " "))).isFalse();
+
+        ArgumentCaptor<LitemallOrderStatusChange> hop = ArgumentCaptor.forClass(LitemallOrderStatusChange.class);
+        verify(history).record(hop.capture());
+        assertThat(hop.getValue().getChangeType()).isEqualTo(LocalCarrierNoticeService.SEEN_CHANGE_TYPE);
+        assertThat(hop.getValue().getChangeMessage()).contains("CityMail");
+        verifyNoMoreInteractions(publisher);
+        // The sighting is NOT the "told" marker: the sweep keeps asking CJ about this order.
+        when(history.findByOrderId(any())).thenReturn(List.of(hop(11, "ship"), seenHop(11, LocalDateTime.now())));
+        assertThat(service.alreadyTold(o)).isFalse();
+    }
+
+    @Test
+    void carrierNamedWithoutItsNumber_insideTheWait_staysSilent_andWritesNoSecondSighting() {
+        LitemallOrderAggregate o = order(11, "cj", "EQK1");
+        when(history.findByOrderId(any()))
+                .thenReturn(List.of(seenHop(11, LocalDateTime.now().minusHours(47))));
+
+        assertThat(service.tellIfAssigned(o, snapshot("CityMail", null))).isFalse();
+
+        verify(history, never()).record(any());
+        verifyNoMoreInteractions(publisher);
+    }
+
+    @Test
+    void numberArrivesDuringTheWait_theMailGoesOutWithIt() {
+        LitemallOrderAggregate o = order(11, "cj", "EQK1");
+        when(history.findByOrderId(any()))
+                .thenReturn(List.of(seenHop(11, LocalDateTime.now().minusHours(3))));
+
+        assertThat(service.tellIfAssigned(o, snapshot("CityMail", "BCM1"))).isTrue();
+
+        ArgumentCaptor<LitemallOrderLocalCarrierAssignedEvent> event =
+                ArgumentCaptor.forClass(LitemallOrderLocalCarrierAssignedEvent.class);
+        verify(publisher).publish(event.capture());
+        assertThat(event.getValue().getLocalTrackNumber()).isEqualTo("BCM1");
+    }
+
+    @Test
+    void waitOver_theMailGoesOutWithoutTheNumber_once() {
+        LitemallOrderAggregate o = order(11, "cj", "EQK1");
+        when(history.findByOrderId(any()))
+                .thenReturn(List.of(seenHop(11, LocalDateTime.now().minusHours(49))));
+
+        assertThat(service.tellIfAssigned(o, snapshot("CityMail", null))).isTrue();
+
+        ArgumentCaptor<LitemallOrderStatusChange> hop = ArgumentCaptor.forClass(LitemallOrderStatusChange.class);
+        verify(history).record(hop.capture());
+        assertThat(hop.getValue().getChangeType()).isEqualTo(LocalCarrierNoticeService.CHANGE_TYPE);
+        ArgumentCaptor<LitemallOrderLocalCarrierAssignedEvent> event =
+                ArgumentCaptor.forClass(LitemallOrderLocalCarrierAssignedEvent.class);
+        verify(publisher).publish(event.capture());
+        assertThat(event.getValue().getLocalTrackNumber()).isEmpty();
+    }
+
+    @Test
+    void waitOfZero_sendsAtOnceWithoutTheNumber_asBefore() {
+        LocalCarrierNoticeService noWait = new LocalCarrierNoticeService(history, publisher, 0);
+        LitemallOrderAggregate o = order(11, "cj", "EQK1");
+        when(history.findByOrderId(any())).thenReturn(List.of(hop(11, "ship")));
+
+        assertThat(noWait.tellIfAssigned(o, snapshot("CityMail", null))).isTrue();
+
+        verify(publisher, times(1)).publish(any());
+    }
+
     @Test
     void sweep_asksCjOnlyAboutCjOrdersNotYetTold() {
         LitemallOrderAggregate told = order(1, "cj", "TOLD");
@@ -140,7 +216,7 @@ class LocalCarrierNoticeTest {
         when(orderRepository.queryShippedWithTracking()).thenReturn(List.of(broken, silent, fine));
         when(tracking.trackInfo("BROKEN")).thenThrow(new IllegalStateException("boom"));
         when(tracking.trackInfo("SILENT")).thenReturn(Optional.empty());
-        when(tracking.trackInfo("FINE")).thenReturn(Optional.of(snapshot("CityMail", null)));
+        when(tracking.trackInfo("FINE")).thenReturn(Optional.of(snapshot("CityMail", "BCM3")));
 
         scheduler().sweep();
 

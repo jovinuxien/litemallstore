@@ -1603,7 +1603,28 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — HONEST TRACKING + LOCAL-CARRIER MAIL DEPLOYED to trovemo.com 2026-11-22 (order 06:54 UTC, storefront 07:04 UTC; rollback tags `pre-20261122-tracking` / `pre-20261122`); order 11 reopened to 301; first local-carrier mail not yet seen
+### Worktree: `order` — carrier label + local-carrier number wait BUILT 2026-11-28 on `fix/order` (NOT merged, NOT deployed); honest tracking + local-carrier mail deployed 2026-11-22; order 11's first local-carrier mail still unproven
+- **Status 2026-11-28 — CARRIER LABEL + NUMBER WAIT BUILT on `fix/order`, not merged, not deployed.**
+  Plan approved by the user the same day (the block had no open Task; this closes the two known
+  gaps of the 2026-11-22 tracking deploy). No migration, no core/db change. Master merged in first.
+  1. `/srv/order/{id}/tracking` (+ admin twin) gains additive `carrierLabel`: CJ orders = the
+     last-mile carrier once CJ names one, else "International tracked shipping" (the shipped
+     mail's constant); local orders = `carrier`. Raw `carrier` unchanged, so today's storefront
+     is unaffected. RAISED for gateway-api: `TrackingPanel.tsx` should show `carrierLabel`.
+  2. `LocalCarrierNoticeService`: carrier named but local tracking number blank ⇒ a
+     `local_carrier_seen` hop records the first sighting and NO mail goes out; the mail is sent
+     when the number appears, or without it once
+     `litemall.order.cj.local-carrier-number-wait-hours` (env
+     `LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS`, yml placeholder + prod compose
+     passthrough, default 48, 0 = old behaviour) have passed since the sighting. Still one mail
+     per order; `alreadyTold` keys on `local_carrier` only, so a waiting order keeps costing one
+     CJ call per hourly sweep.
+  Suite **470 run / 0 failures** (+6). Dev boot :18085 with CJ creds unset: Started 23.9 s, Flyway
+  validated 66, 0 ERRORs, health 200, tracking route 401 unauthenticated; stopped. NOT proven:
+  either path against live CJ. `isDelivered` wording left untouched — still waiting on the prod
+  check of order 11 (log grep + `litemall_mail_outbox`), which the user runs. Contract addendum:
+  `litemall-order/docs/handoff-gateway-admin-cj-tracking.md`. ⚠ If order 11 was already mailed
+  without its number before this ships, this change does not resend it.
 - **Status 2026-11-22 07:1x UTC — BOTH HALVES DEPLOYED, ORDER 11 REOPENED (user ran the scripts).**
   Order 06:54 UTC: jar from `23984f365` wrapped on `pre-20261122-tracking`, healthy in 20 s, running
   jar == shipped, env inside the container CJ_MAX_DAYS=45 LOCAL_CARRIER_NOTICE=true

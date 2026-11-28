@@ -27,6 +27,14 @@ public class TrackingDtoResponse {
     /** {@code NOT_SHIPPED}, CJ's trackingStatus (e.g. "In transit"), or null when CJ has no data. */
     private String status;
     private String carrier;
+    /**
+     * The carrier name to SHOW a customer (2026-11-28). {@code carrier} stays the raw value
+     * (for a CJ order that is CJ's internal channel, e.g. "equick_Standard"). For CJ orders
+     * this is the last-mile carrier once CJ names one, else "International tracked shipping";
+     * for local orders it equals {@code carrier}. Omitted when there is nothing to show.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String carrierLabel;
     private String trackNumber;
     /** Origin country code (CJ orders). */
     private String origin;
