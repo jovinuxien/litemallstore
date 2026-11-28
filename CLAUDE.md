@@ -3032,7 +3032,25 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — display currency stage A RESTORED on master 2026-11-28 (show SEK/DKK/NOK/GBP, charge EUR; OFF by default); NOT in production — deploy = user runs the ship bundle `~/litemall-deploys/gwapi-display-currency-2`; stage B (charge local currency) not started
+### Worktree: `gateway-api` — display currency stage A LIVE on trovemo.com since 2026-11-28 16:17 UTC (show SEK/DKK/NOK/GBP by visitor country, charge EUR; image `build-ca0103c47`, rollback tag `pre-20261128`, off again = `deactivate.sh`); stage B (charge local currency) not started
+- **Status 2026-11-28 16:17 UTC — STAGE A DEPLOYED + ACTIVATED (user: "go ahead"; bundle
+  `gwapi-display-currency-2`, run from the session).** First `ship.sh` aborted at its own disk check
+  (5 G free). Cause was NOT the deploys: MySQL binary logs held 29 G (30-day default, ~1 G a day
+  from the nightly promote) against a 1.5 G database. Cleanup on the user's word: journal vacuumed
+  to 200 M (3.3 G), `docker builder prune -af` (7.2 G), `SET PERSIST
+  binlog_expire_logs_seconds=259200` (3 days) + purge — disk 5 G → **39 G free** (47% used).
+  Second `ship.sh`: wrap `litemall/gateway-api:build-ca0103c47`, healthy in 15 s, Started 6.1 s,
+  boot line "Display currency: OFF". `verify.sh` clean (jar identical, 4 classes + en/sv/da strings
+  + tracking string, 0 ERRORs, probes 200/401, bundle `main.c38d5a6eec0d70246f89.js`). Then
+  `activate.sh`: env `EUR,SEK,DKK,NOK,GBP` inside the container, boot lines "ENABLED" and **"ECB
+  reference rates loaded, fixed 2026-11-27"** (the edge's own ECB download is now proven), SE →
+  SEK, GB → GBP, DE → EUR, `/auth/currency` 200 `no-store` through the edge, 0 ERRORs, 400 MiB /
+  1 GiB. NOT seen: a real browser from Sweden/Denmark/Norway/UK (USER-SIDE; `?currency=SEK` on any
+  page forces it). The VPS checkout is at `f47ade727` (a peer's CLAUDE.md commit on top of
+  `ca0103c47`). ⚠ Each deploy wraps the jar on the PREVIOUS image, so jar layers stack
+  (gateway-api 575 MB → 1.17 GB, order 1.81 GB) and old tags free nothing when removed; wrapping
+  on a fixed base tag would stop that — not changed. ⚠ No MySQL backup job was looked for on the
+  VPS; binlogs now cover 3 days only.
 - **Status 2026-11-28 — STAGE A RESTORED (user approved the restore plan the same day).** Master
   commit `eb317b71e` (the CJ freight probe, 2026-11-15, a `git commit -a` from a stale checkout) had
   deleted the whole of stage A the evening it was merged: 50 gateway-api paths, the
