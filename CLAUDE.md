@@ -1603,7 +1603,21 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — carrier label + local-carrier number wait BUILT 2026-11-28 on `fix/order` (NOT merged, NOT deployed); honest tracking + local-carrier mail deployed 2026-11-22; order 11's first local-carrier mail still unproven
+### Worktree: `order` — carrier label + local-carrier number wait MERGED 2026-11-28 (master `be61003a2`), deploy bundle `~/litemall-deploys/order-carrier-label` PREPARED, NOT SHIPPED; honest tracking + local-carrier mail deployed 2026-11-22; order 11's first local-carrier mail still unproven
+- **Status 2026-11-28 — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge to master and
+  prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `be61003a2`
+  (`git push . fix/order:master`; the branch was 1 ahead / 0 behind). Jar built on the workstation
+  from a clean `git archive` of that commit (JDK 21, `-pl litemall-order -am package`, BUILD EXIT
+  0; sha256 `c5d230c7…`), new strings found in the classes, booted alone on dev :18085 with CJ
+  creds unset: Started 23.7 s, Flyway validated 66, "CJ dropshipping DISABLED", 0 ERRORs, health
+  200, tracking 401; stopped. Bundle `~/litemall-deploys/order-carrier-label/` (`ship.sh` +
+  `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261128-order`, rollback tag
+  `pre-20261128`, image `build-be61003a2`). Order container only; no migration, no `.env.prod`
+  change; deploy.sh aborts unless the VPS compose file has the
+  `LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS` passthrough. `verify.sh` ends with the
+  order-11 check (row, timeline hops, `local-carrier` outbox rows, log lines) — its output decides
+  the `isDelivered` wording question. This jar supersedes `order-local-carrier` and
+  `order-admin-delete`; never ship either after it.
 - **Status 2026-11-28 — CARRIER LABEL + NUMBER WAIT BUILT on `fix/order`, not merged, not deployed.**
   Plan approved by the user the same day (the block had no open Task; this closes the two known
   gaps of the 2026-11-22 tracking deploy). No migration, no core/db change. Master merged in first.
