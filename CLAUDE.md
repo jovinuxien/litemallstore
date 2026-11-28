@@ -1646,8 +1646,9 @@
   `/app/storage`, 461 MiB / 1 GiB. This order jar contains `OrderAdminDeleteService`, so it REPLACES
   the `order-admin-delete` bundle's order jar — never ship that one after it. Storefront 07:04 UTC:
   jar identical, new strings present en/sv/da, bundle `main.074578dec4b1ac1a3db3.js`, 0 errors,
-  435 MiB. The storefront image replaced one from 2026-11-15 15:02, so it also carries the
-  display-currency stage A code (expected OFF until `activate.sh`; not re-checked live).
+  435 MiB. ⚠ Correction 2026-11-28: this storefront image does NOT carry display-currency stage A
+  — master had lost it to `eb317b71e` before this jar was built (live `/auth/currency` answers 401);
+  see the `gateway-api` block.
   `order11-reopen/reopen.sh --apply`: `orders_changed 1`, order 11 now 301, confirm_time NULL, one
   `manual_correction` hop. NOT yet seen: the hourly local-carrier sweep telling order 11 about
   CityMail (`docker logs litemall-prod-order-1 2>&1 | grep -E 'Local-carrier|local_carrier'`, plus a
@@ -3009,7 +3010,59 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — checkout delivery sync pass 2 DEPLOYED 2026-10-20 (`ddbfc13e9`); image-build fix (one workspace webpack, `387c3f067`) merged same day; no active assignment
+### Worktree: `gateway-api` — display currency stage A RESTORED on master 2026-11-28 (show SEK/DKK/NOK/GBP, charge EUR; OFF by default); NOT in production — deploy = user runs the ship bundle `~/litemall-deploys/gwapi-display-currency-2`; stage B (charge local currency) not started
+- **Status 2026-11-28 — STAGE A RESTORED (user approved the restore plan the same day).** Master
+  commit `eb317b71e` (the CJ freight probe, 2026-11-15, a `git commit -a` from a stale checkout) had
+  deleted the whole of stage A the evening it was merged: 50 gateway-api paths, the
+  `LITEMALL_CURRENCY_DISPLAY` passthrough in the prod compose file and the status text below. The
+  only intact copy was `ca68c9a7e`. Restored by a path-scoped checkout of exactly those 50 paths
+  from `ca68c9a7e` (none of them had changed on master since — the tracking panel's six files are
+  outside the set and untouched), the four compose lines by hand, and this text. Nothing else in
+  the tree was touched. The tracking panel renders no money, so it needed no `moneyCharged` change.
+  Checks on the restored tree: Java **108 run / 0 failures**, jest **71 suites / 554 tests**, tsc 0,
+  `i18n:check` 0, prod build clean, headless harness `docs/headless/display-currency/` **67/67,
+  0 page errors**.
+  ⚠ **Production never had stage A.** The storefront image shipped 2026-11-22 (tracking panel) was
+  built from a tree without it, and on 2026-11-28 `https://trovemo.com/auth/currency` answered 401
+  (stage A makes that path public). The old bundle `~/litemall-deploys/gwapi-display-currency/` is
+  SUPERSEDED — it lacks the tracking panel; never ship it.
+  ⚠ MAIN's working tree is stale after this ref-only merge: refresh it from HEAD before any commit
+  there. A `git commit -a` from a stale checkout is exactly what deleted this work.
+- **Status 2026-11-15 — DISPLAY CURRENCY, STAGE A BUILT (user-commissioned + plan approved the same
+  day; spec + as-built record `litemall-gateway-api/docs/spec-display-currency.md`).** User ask:
+  prices in the visitor's own currency by location. Decisions: A (show local, charge EUR) now, B
+  (charge local) later as its own wave; currencies EUR/SEK/DKK/NOK/GBP by country (SE/DK/NO/GB, all
+  else EUR); ECB daily reference rates fetched automatically; rounded shop prices (kronor whole,
+  pounds 2 dp). gateway-api module only: no migration, no other service.
+  - **Edge:** `GET /auth/currency` (public, `no-store`) → `{country, suggested, enabled[], rates{},
+    asOf}` from Cloudflare's `CF-IPCountry` + `EcbRateService` (in-memory last-good copy, boot +
+    lazy 6-hourly refresh, no scheduler; rates older than 7 days are NOT served ⇒ euros).
+  - **Env:** `LITEMALL_CURRENCY_DISPLAY` (default `EUR` = OFF: no selector, no conversion, no ECB
+    fetch; prod value `EUR,SEK,DKK,NOK,GBP`). yml placeholder + prod compose passthrough landed with
+    the feature. Off again = env + recreate, no rebuild.
+  - **Storefront:** `shared/util/currency.ts` (store: `?currency=` → cookie `lm_cur` → country →
+    EUR) and `money.ts` now has TWO families — `money`/`moneyShort`/`moneyParts` write the DISPLAY
+    currency, `moneyCharged` always writes euros. ⚠ **Pick the family by meaning:** anything that is
+    or records a charge (checkout "You pay", order list/detail/confirmation/refunds/pay page AND
+    their line items via `GoodsLineCard charged`) uses `moneyCharged`; a new order-side render that
+    calls `money()` shows a converted figure for a euro charge. `EURO` and `moneyAmount` are GONE —
+    never glue a symbol onto a number again. Stripe Elements, analytics, JSON-LD, feed stay EUR.
+  - `CurrencySwitcher` beside the language switcher, hidden while only EUR is on offer and on
+    `/checkout` + `/pay/*` (a switch re-keys the route tree in `App.tsx` and would wipe the form).
+  - Tests: Java 108 run / 0 failures (+24); jest **71 suites / 552 tests** (was 69/523), tsc 0,
+    `i18n:check` 0, prod build clean; headless real-click run of the built bundle **67/67, 0 page
+    errors** (`docs/headless/display-currency/`); email-guarantee harness regression 39/39.
+  - ⚠ The headless run CAUGHT a real gap: order pages render line items through the cart's
+    `GoodsLineCard`, so line prices were converted while the totals stayed euros — fixed with the
+    `charged` prop. ⚠ Two specs changed on purpose: coupon amounts go through the formatter, so
+    "−€7.5" is now "−€7.50" and Swedish/Danish write "20 €" where they wrote "€20".
+  - Known limits (spec §4): rounded prices do not sum to the rounded total (the euro total is
+    binding); the search price filter still takes euros (heading says so — the plan's "convert
+    typed values back" was NOT built, the stock range widget cannot); first-ever page load of a
+    non-euro visitor paints euros for an instant.
+  - ⚠ Outbound fetches are blocked in-session on the workstation: the edge's own ECB download is
+    UNPROVEN until the prod boot line `ECB reference rates loaded, fixed <date>` (the real file was
+    read through the fetch tool and matches the parser's fixture shape).
 - **Status 2026-11-15 — CHECKOUT EMAIL GUARANTEE BUILT + MERGED (`21e08079a`, master
   `a2163b9ef`).** Step 1 of `litemall-order/docs/plan-order-email-guarantee-
   2026-11-12.md`. The contact-email save before submit was best-effort (a refusal showed a
