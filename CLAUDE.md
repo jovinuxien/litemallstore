@@ -1603,7 +1603,29 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — carrier label + local-carrier number wait MERGED 2026-11-28 (master `be61003a2`), deploy bundle `~/litemall-deploys/order-carrier-label` PREPARED, NOT SHIPPED; honest tracking + local-carrier mail deployed 2026-11-22; order 11's first local-carrier mail still unproven
+### Worktree: `order` — carrier label + local-carrier number wait DEPLOYED 2026-11-28 10:54 UTC (image `build-be61003a2`, rollback tag `pre-20261128`); `verify.sh` NOT yet run; order 11 auto-closed at 402 on 2026-11-26, its local-carrier mail still unproven
+- **Status 2026-11-28 10:54 UTC — DEPLOYED (user ran `ship.sh`); `verify.sh` NOT yet run.** Master
+  `236d72894..6b9436732` pushed to `/opt/litemall.git`; preflight MemAvailable 5,122 MB, **disk
+  6 G free** (deploy.sh aborts at 5 G — the next deploy on this host needs old `pre-*`/`build-*`
+  images pruned first, user's call); previous image `c60150128d72…` (2026-11-22) tagged
+  `litemall/order:pre-20261128`; COPY-only wrap `litemall/order:build-be61003a2` (`692b72e5…`,
+  image jar == shipped jar); ONLY the order container recreated: healthy in 20 s, Started
+  11.5 s, Flyway validated 65 / nothing applied, boot lines "CJ dropshipping ENABLED
+  (sandbox=false)" / declared amount ENABLED (USD, fx 0.866) / Stripe eur / "CJ placement mode:
+  MANUAL" / "Buyer email at submit: REQUIRED"; only ERROR = the pre-existing `/app/storage`.
+  NOT confirmed: `LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS` inside the container
+  (verify.sh prints it; the in-session ssh was refused, so the user runs
+  `timeout 300 ssh -o ServerAliveInterval=10 root@178.105.153.255 'bash /root/deploy-20261128-order/verify.sh'`).
+  **Order 11 found at 402 in the preflight** — auto-confirmed 2026-11-26 17:27:56 (ship_sn
+  `EQKPT8613341007YQ`, shipped 2026-11-13). The 45-day cap is weeks away, so the auto-confirm
+  most likely read CJ tracking as delivered — which would mean the `isDelivered` wording works;
+  the timeline hops in verify.sh settle it, and `CjTrackingSnapshot.isDelivered` stays untouched
+  until they say otherwise. Consequence: the local-carrier sweep covers SHIPPED orders only, so
+  if no `local-carrier` mail went out for order 11 before 26 Nov, none ever will; neither new
+  path (number wait, `carrierLabel` with a named carrier) has been seen against live CJ, and
+  the next shipped CJ order is the first proof. Rollback: `bash
+  /root/deploy-20261128-order/rollback.sh`; soft = `…NUMBER_WAIT_HOURS=0` in `.env.prod` +
+  recreate. Still RAISED for gateway-api: `TrackingPanel.tsx` should render `carrierLabel`.
 - **Status 2026-11-28 — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge to master and
   prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `be61003a2`
   (`git push . fix/order:master`; the branch was 1 ahead / 0 behind). Jar built on the workstation
