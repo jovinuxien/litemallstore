@@ -4892,3 +4892,37 @@ ot reindexed" — NOT a 500.
   real "Tests run" counts.
 - **History:** Wave 12 campaign scheduler SHIPPED (`69d0aeb9d`,
   merged to master, prod live 2026-07-30).
+
+### Worktree: `trovemo_social` — NEW 2026-11-29; no task assigned yet
+- **Purpose (user, 2026-11-29):** the home for work on social media platforms
+  for Trovemo content — composing, scheduling and publishing posts, connecting
+  channels, and the content that feeds them. Branch `fix/trovemo_social`.
+- **Task:** NONE YET. On start, ask the user what to build first; do not pick a
+  task from this file. Then write a plan and get approval before editing code
+  (the repo's locked process rule).
+- **Where the existing social code lives (read before proposing anything):**
+  - promotion-service: Postiz publishing (`infrastructure/acl/postiz/`,
+    `/srv/private/admin/promotion/postiz/**` — Wave-17 + Wave-20 CONTRACT
+    blocks above), the Wave-12 campaign scheduler
+    (`/srv/private/admin/promotion/campaign/from-category`,
+    `litemall_social_post`), `SocialDealAutoPoster`, `SocialCatalogAdapter`.
+  - gateway-admin: `adminModule/Postiz/` (publishing panel, product + DIY-page
+    source picker) and `adminModule/Social/`.
+  - gateway-api: footer social links via `/auth/site-config` (Wave 9.1; an
+    icon shows only when its env var is set).
+  - goods-management: `/meta-catalog.csv` feed (`doc/meta-catalog-feed.md`),
+    DIY pages (`litemall_page`) as publishable content.
+  - Background: `doc/social-email-marketing-plan-2026-07-16.pdf`.
+- **Standing facts:** prod Postiz = https://social.trovemo.com (Facebook page
+  connected; bare-key `Authorization`, no `Bearer`; Temporal must be up or
+  scheduled posts sit in QUEUE). Facebook page https://www.facebook.com/trovemo
+  is live; Instagram and TikTok pages did not exist as of 2026-07-25 — confirm
+  with the user. ⚠ The Meta Business account is RESTRICTED for automation —
+  never automate against it. Meta/TikTok API tokens absent ⇒ features degrade
+  honestly (typed "not configured", never a fake success).
+- **Rules:** this worktree overlaps modules owned by `promotion`,
+  `gateway-admin` and `gateway-api` — when a task needs their code, define the
+  contract here and say which worktree builds which half; do not edit a peer's
+  in-flight files. Check `flyway_schema_history` before claiming a migration
+  number. Never touch the production VPS; deploy is MAIN's.
+- **Acceptance:** set per task, once one is assigned.
