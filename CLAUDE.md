@@ -3061,10 +3061,28 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — search price filter in the display currency BUILT on `fix/gateway-api` 2026-11-29 (not merged, not deployed); display currency stage A LIVE on trovemo.com since 2026-11-28 16:17 UTC (image `build-ca0103c47`, rollback tag `pre-20261128`, off again = `deactivate.sh`); stage B (charge local currency) not started
+### Worktree: `gateway-api` — search price filter in the display currency DEPLOYED to trovemo.com 2026-11-29 19:24 UTC (master `9e75d72d1`, image `build-9e75d72d1`, rollback tag `pre-20261129`); display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
+- **Status 2026-11-29 19:24 UTC — PRICE FILTER MERGED + DEPLOYED (user: "go ahead with merge and
+  deployement"; run from the session).** Master merged into the branch first (3 peer commits,
+  admin + order only), ref moved with `git push . fix/gateway-api:master` → `9e75d72d1`, pushed to
+  origin. Jar built on the workstation in the repo Dockerfile's builder stage from a clean
+  `git archive` (BUILD EXIT 0, SPA assertion OK, sha256 `6aae4b93…`); the headless harness re-run
+  against the bundle INSIDE that jar: 26/26. Bundle `~/litemall-deploys/gwapi-price-filter/`, VPS
+  dir `/root/deploy-20261129-gwapi-pricefilter`. Preflight MemAvailable 5,297 MB, disk 38 G;
+  previous image `25573b97…` tagged `pre-20261129`; ONLY gateway-api recreated: healthy in 15 s,
+  Started 6.3 s, "ECB reference rates loaded, fixed 2026-11-27", 0 ERRORs. `verify.sh`: running
+  jar == shipped, new strings present and "Price in euros" gone, display currency env unchanged,
+  probes 200 / 401, bundle `main.800e00cb42e80a3e6244.js`, 445 MiB / 1 GiB.
+  **Real browser against production** (`/search?q=lamp&currency=SEK`): heading "Price (kr)",
+  range 0–1401; typed 100–300 → request `price=8.88,26.81`, 2,269 → 793 results, chips
+  "≥ 100 kr / ≤ 300 kr", every listed price inside 100–300 kr, 0 page errors.
+  ⚠ This deploy did NOT push master to `/opt/litemall.git` and did NOT move the VPS checkout
+  (still `f47ade727`): master carries an order compose change (real CJ freight, off by default)
+  that belongs to the order deploy. MAIN's working tree is stale after this ref-only merge.
+  RAISED by order for this worktree, not started: `litemall-order/docs/handoff-gateway-api-real-freight.md`.
 - **Status 2026-11-29 — SEARCH PRICE FILTER IN THE DISPLAY CURRENCY BUILT (plan approved by the
-  user the same day; record `litemall-gateway-api/docs/spec-display-currency.md` §4a).** NOT merged,
-  NOT deployed. Storefront only: no backend, no migration, no env, no reindex. Closes the limit
+  user the same day; record `litemall-gateway-api/docs/spec-display-currency.md` §4a).** Build
+  record; deploy record above. Storefront only: no backend, no migration, no env, no reindex. Closes the limit
   stage A shipped with (the filter took euros beside krona prices).
   - `modules/search/instantsearch/PriceRangeInput.tsx`: the stock `<RangeInput>` while prices are
     euros; with a converted display the same markup on `useRange` (cent precision), range and
