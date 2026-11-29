@@ -4173,7 +4173,17 @@
 - **Task — Wave 9.1: storefront trust surfaces (social links, help center,
   customer-service FAQ).** (Merged + deployed 2026-07-25, `3989e2053`.)
 
-### Worktree: `gateway-admin` — order tracking panel brought up to the order contract BUILT 2026-11-29 on `fix/gateway-admin` (not merged, not deployed); season panels + order delete + Deliverability live since 2026-11-23; no further assignment
+### Worktree: `gateway-admin` — order tracking panel MERGED 2026-11-29 (code `37b4820af`), deploy bundle `~/litemall-deploys/gwadmin-tracking-panel` PREPARED, NOT SHIPPED; season panels + order delete + Deliverability live since 2026-11-23; no further assignment
+- **Status 2026-11-29 — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "go ahead"; prod ssh
+  and the GitHub push were both refused in-session, the user runs them).** Master moved with
+  `git push . fix/gateway-admin:master` (fast-forward). Jar built on the workstation from a clean
+  `git archive 37b4820af` in the repo Dockerfile's builder stage (BUILD SUCCESS, SPA assertion OK;
+  sha256 `a296841d…`, bundle `main.141d9129.js` carrying "CJ channel: " / "Local carrier: " /
+  "Track parcel" / "not reported yet"). Bundle `~/litemall-deploys/gwadmin-tracking-panel/`
+  (`ship.sh` + `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261129-gwadmin`, rollback
+  tag `pre-20261129`, image `build-37b4820af`). gateway-admin container only; no migration, no
+  env, no compose change; it does not push master to the VPS bare repo or move the VPS checkout.
+  The jar was NOT booted on dev. This jar supersedes `gwadmin-deliverability`.
 - **Status 2026-11-29 — ADMIN ORDER TRACKING PANEL: BUILT, not merged, not deployed (user-approved
   plan the same day; the block had no open Task).** SPA only: no backend, no migration, no env.
   The order service's tracking payload changed on 2026-11-22 / 2026-11-28
