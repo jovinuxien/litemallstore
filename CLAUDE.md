@@ -3076,16 +3076,23 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — search price filter in the display currency DEPLOYED to trovemo.com 2026-11-29 19:24 UTC (master `9e75d72d1`, image `build-9e75d72d1`, rollback tag `pre-20261129`); display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
-- **Status 2026-11-29 (later) — CURRENCY SELECTOR REMOVED: BUILT on `fix/gateway-api`, NOT merged,
-  NOT deployed (user ask the same day: no currency choice in header or footer, keep the currency
-  by country).** Storefront only. `CurrencySwitcher` deleted; `currency.ts` resolves `?currency=`
-  → country → EUR; the `lm_cur` cookie is no longer read or written and is expired at boot;
-  `?currency=` stays as an unadvertised per-page-load link override; specs use `__setCurrency`.
-  Record: `litemall-gateway-api/docs/spec-display-currency.md` §4b. jest 71 suites / 567 tests,
-  tsc 0, `i18n:check` 0, prod build clean; headless display-currency 69/69 and price-filter
-  26/26, 0 page errors. Deploy = gateway-api container only, workstation-built jar, on the
-  user's word.
+### Worktree: `gateway-api` — currency selector REMOVED, currency by country only, DEPLOYED 2026-11-29 21:36 UTC (master `c3ce6db63`, image `build-c3ce6db63`, rollback tag `pre-20261129-noselector`); search price filter in the display currency live since 19:24 UTC the same day; display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
+- **Status 2026-11-29 21:36 UTC — CURRENCY SELECTOR REMOVED: MERGED + DEPLOYED (user ask the same
+  day: no currency choice in header or footer, keep the currency by country; "go ahead").**
+  Storefront only. `CurrencySwitcher` deleted; `currency.ts` resolves `?currency=` → country →
+  EUR; the `lm_cur` cookie is no longer read or written and is expired at boot; `?currency=`
+  stays as an unadvertised per-page-load link override; specs use `__setCurrency`. Record:
+  `litemall-gateway-api/docs/spec-display-currency.md` §4b. jest 71 suites / 567 tests, tsc 0,
+  `i18n:check` 0; headless display-currency 69/69 (local build AND the bundle inside the shipped
+  jar), price-filter 26/26, 0 page errors. Master `c3ce6db63` (ref move + origin). Bundle
+  `~/litemall-deploys/gwapi-no-currency-selector/` (jar sha256 `53fdb078…`), VPS dir
+  `/root/deploy-20261129-gwapi-noselector`, image `build-c3ce6db63`, rollback tag
+  `pre-20261129-noselector` (= the price-filter image; `pre-20261129` still names the image
+  before that). Healthy in 15 s, Started 5.9 s, ECB rates loaded, 0 ERRORs. `verify.sh`: running
+  jar == shipped, `lm-cur--header/footer` 0 in the bundle, env unchanged, SE → SEK / DE → EUR /
+  GB → GBP, probes 200 / 401, bundle `main.77e1617a8e0b74a3589b.js`, 434 MiB / 1 GiB. Real
+  browser against production (Swedish IP): no selector on `/` and `/search`, prices in kr with
+  no link override, no `lm_cur` cookie, 0 page errors. VPS checkout not moved (`f47ade727`).
 - **Status 2026-11-29 19:24 UTC — PRICE FILTER MERGED + DEPLOYED (user: "go ahead with merge and
   deployement"; run from the session).** Master merged into the branch first (3 peer commits,
   admin + order only), ref moved with `git push . fix/gateway-api:master` → `9e75d72d1`, pushed to
