@@ -66,6 +66,7 @@ import GoodsInsight from 'app/views/adminViews/adminModule/Insight/GoodsInsight'
 import DealCandidateList from 'app/views/adminViews/adminModule/Insight/DealCandidateList';
 import PromoCandidateList from 'app/views/adminViews/adminModule/Insight/PromoCandidateList';
 import DeliverabilityPanel from 'app/views/adminViews/adminModule/Insight/DeliverabilityPanel';
+import EuStockPanel from 'app/views/adminViews/adminModule/Insight/EuStockPanel';
 import RetireCandidateList from 'app/views/adminViews/adminModule/Insight/RetireCandidateList';
 import SeoTitleList from 'app/views/adminViews/adminModule/Insight/SeoTitleList';
 import SeasonCandidateList from 'app/views/adminViews/adminModule/Insight/SeasonCandidateList';
@@ -116,6 +117,7 @@ export const AdminRoutes = () => (
       <Route path='goods/search-stats' element={<SearchStatsPanel />} />
       {/* Wave 14: inventory governance — also static before ':id' */}
       <Route path='goods/deliverability' element={<DeliverabilityPanel />} />
+      <Route path='goods/eu-stock' element={<EuStockPanel />} />
       <Route path='goods/retire' element={<RetireCandidateList />} />
       <Route path='goods/arrivals' element={<ArrivalsList />} />
       {/* static 'create' wins over the ':id' detail route in v6 ranking */}

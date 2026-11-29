@@ -260,29 +260,8 @@
     color: var(--lm-success);
   }
 
-  // Wave 27: measured EU-warehouse stock. A logistics line, not a badge — it
-  // sits with free shipping rather than in the offer chips, because it is a
-  // fact about where the goods are and must never displace a deal. Same green
-  // family as the PDP's eustock pill, at card scale.
-  &__eustock {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 11px;
-    font-weight: 600;
-    color: #1b5e20;
-  }
-
-  &__eustock-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #2e7d32;
-    flex: none;
-  }
-
   // Season membership chip (seasonBadge.ts): the collection the store is
-  // running, as a quiet tinted tag on the same facts line as EU stock. Teal
+  // running, as a quiet tinted tag on the facts line. Teal
   // tint, not the coral/primary pills — it is context, not an offer, and must
   // read quieter than a deal or coupon above it.
   &__season {

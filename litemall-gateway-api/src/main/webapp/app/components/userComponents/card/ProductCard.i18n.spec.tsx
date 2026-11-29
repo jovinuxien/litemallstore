@@ -44,8 +44,8 @@ it('renders the card chrome in Swedish once sv is the locale', async () => {
   const { container } = renderCard(base);
   expect(container.querySelector('.lm-card__cart')!.textContent).toBe('Lägg i varukorgen');
   expect(container.querySelector('.lm-card__coupon')!.textContent).toBe('Rabattkod');
-  expect(container.querySelector('.lm-card__eustock')!.textContent).toBe('EU-lager');
-  expect(container.querySelector('.lm-card__eustock')!.getAttribute('title')).toBe('Fanns i ett EU-lager vid vår senaste lagerkontroll.');
+  // EU stock is an admin-side fact since 2026-11-29: no chip on the card even when the hit carries the flag.
+  expect(container.querySelector('.lm-card__eustock')).toBeNull();
 });
 
 it('re-renders a mounted card when the language switches (no remount needed)', async () => {

@@ -3,6 +3,7 @@ import { ProductStatus } from 'app/shared/model/enumerations/product-status.mode
 import { IGood } from 'app/shared/model/product/product.model';
 import { setLimit, setPage, setSort } from 'app/shared/reducers/private/catalogMgn/adminGoodsSlice';
 import { useDeleteGoodsMutation, useGetAdminGoodsListQuery } from 'app/shared/reducers/private/services/admingoodsrv/adminGoodsApi';
+import { euStockLabel, IEuStockFlag, useGetEuStockByGoodsQuery } from 'app/shared/reducers/private/services/insightApi';
 import { money } from 'app/shared/util/money';
 import { errnoMessage } from 'app/views/adminViews/adminModule/_shared/crudUi';
 import GoodsImportDialog from 'app/views/adminViews/adminModule/Goods/GoodsImportDialog';
@@ -67,11 +68,21 @@ const Legend: React.FC = () => (
     <span>
       <Tag tag='primary'>sold N</Tag> highlighted &ge; {HIGH_SOLD_THRESHOLD}
     </span>
+    <span>
+      <Tag tag='success'>EU stock · country · units</Tag> in an EU warehouse at the last stock check
+    </span>
   </div>
 );
 
-const GoodsRow: React.FC<{ good: IGood; onDelete: (good: IGood) => void; onPromote: (good: IGood) => void; deleting: boolean }> = ({
+const GoodsRow: React.FC<{
+  good: IGood;
+  euStock?: IEuStockFlag;
+  onDelete: (good: IGood) => void;
+  onPromote: (good: IGood) => void;
+  deleting: boolean;
+}> = ({
   good,
+  euStock,
   onDelete,
   onPromote,
   deleting,
@@ -93,6 +104,11 @@ const GoodsRow: React.FC<{ good: IGood; onDelete: (good: IGood) => void; onPromo
       <td>
         <Link to={`/admin/goods/${good.id}`}>{good.name || `#${good.id}`}</Link>
         {good.brand && <div className='small text-muted'>{good.brand}</div>}
+        {euStock && (
+          <div className='mt-1'>
+            <Tag tag='success'>{euStockLabel(euStock)}</Tag>
+          </div>
+        )}
       </td>
       <td className='text-end'>{money(priceNum(good.retailPrice))}</td>
       <td className='text-end'>
@@ -141,6 +157,15 @@ const AdminGoodsList: React.FC = () => {
   const [promoteGoods, setPromoteGoods] = React.useState<IGood | null>(null);
 
   const list = data?.list ?? [];
+
+  // EU-stock flags for the rows on screen: one batched read per page. Products
+  // without a reading are simply absent from the answer.
+  const pageIds = React.useMemo(
+    () => (data?.list ?? []).map(g => Number(g.id)).filter(id => Number.isInteger(id) && id > 0),
+    [data],
+  );
+  const { data: euFlags, isError: euFlagsFailed } = useGetEuStockByGoodsQuery(pageIds, { skip: pageIds.length === 0 });
+  const euByGoods = React.useMemo(() => new Map((euFlags ?? []).map(f => [f.goodsId, f] as const)), [euFlags]);
   const total = data?.total ?? 0;
   const pages = data?.pages ?? 0;
 
@@ -240,6 +265,9 @@ const AdminGoodsList: React.FC = () => {
             ))}
           </ul>
         </div>
+        <Link className='btn btn-outline-secondary filter-item' to='/admin/goods/eu-stock'>
+          EU stock only
+        </Link>
         {isFetching && <span className='spinner-border spinner-border-sm text-primary filter-item' role='status' />}
       </div>
 
@@ -247,6 +275,7 @@ const AdminGoodsList: React.FC = () => {
 
       {isError && <div className='alert alert-danger'>Failed to load goods{errStatus ? ` (${errStatus})` : ''}.</div>}
       {actionError && <div className='alert alert-danger'>{actionError}</div>}
+      {euFlagsFailed && <div className='alert alert-warning'>EU stock flags could not be loaded, so no row shows one. This does not mean no product has EU stock.</div>}
       {showImport && <GoodsImportDialog onClose={() => setShowImport(false)} />}
       {promoteGoods?.id != null && (
         <PromoteComposerDialog goodsId={promoteGoods.id} goodsName={promoteGoods.name ?? undefined} onClose={() => setPromoteGoods(null)} />
@@ -278,7 +307,7 @@ const AdminGoodsList: React.FC = () => {
               </td>
             </tr>
           ) : (
-            list.map(good => <GoodsRow key={good.id} good={good} onDelete={onDelete} onPromote={setPromoteGoods} deleting={deleting} />)
+            list.map(good => <GoodsRow key={good.id} good={good} euStock={euByGoods.get(Number(good.id))} onDelete={onDelete} onPromote={setPromoteGoods} deleting={deleting} />)
           )}
         </tbody>
       </table>

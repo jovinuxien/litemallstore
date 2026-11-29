@@ -457,6 +457,49 @@ const toDeliverabilityRow = (r: Raw): IDeliverabilityRow =>
     notDeliverableTo: Array.isArray(r.notDeliverableTo) ? r.notDeliverableTo : [],
   }) as IDeliverabilityRow;
 
+// ---- EU stock (goods-management /insight/eu-stock) ---------------------------
+// Which products hold stock in an EU warehouse at their last stock check. The
+// storefront card chip was removed 2026-11-29; the flag is read here instead.
+// A reading is a measurement with a date, not live stock, and a product
+// without one is "not known to have EU stock", never "has none".
+export interface IEuStockFlag {
+  goodsId: number;
+  euUnits: number;
+  euCountries: string[];
+}
+
+export interface IEuStockRow extends IEuStockFlag {
+  name?: string;
+  picUrl?: string;
+  retailPrice?: number | null;
+  checkedAt?: string | null;
+}
+
+export interface IEuStockReport {
+  totals: { onSale: number; checked: number; euStocked: number };
+  list: IEuStockRow[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+}
+
+/** Rows without a positive unit count are dropped: the flag is only ever a positive. */
+export const toEuStockFlags = <T extends IEuStockFlag = IEuStockFlag>(rows: unknown): T[] => {
+  const out: T[] = [];
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const r = (row ?? {}) as Raw;
+    if (typeof r.goodsId !== 'number' || typeof r.euUnits !== 'number' || r.euUnits <= 0) continue;
+    const euCountries = Array.isArray(r.euCountries) ? r.euCountries.filter((c): c is string => typeof c === 'string') : [];
+    out.push({ ...r, euCountries } as unknown as T);
+  }
+  return out;
+};
+
+/** "EU stock · DE · 230" — the one wording both the goods list and the EU stock page use. */
+export const euStockLabel = (flag: IEuStockFlag): string =>
+  ['EU stock', flag.euCountries.join(', '), String(flag.euUnits)].filter(part => part.length > 0).join(' · ');
+
 // ---- Seasonal candidacy (goods-management /insight/season-*) ----------------
 // Publishing is automatic, so there is no approve: an admin vetoes a product
 // for a season (dismiss) or undoes that (restore), and tunes the rules.
@@ -531,7 +574,7 @@ export const insightApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Categories', 'InsightGoods', 'Candidates', 'RetireCandidates', 'MarginOverrides', 'PromoCandidates', 'SearchStats', 'SeasonRules', 'SeasonCandidates', 'Deliverability'],
+  tagTypes: ['Categories', 'InsightGoods', 'Candidates', 'RetireCandidates', 'MarginOverrides', 'PromoCandidates', 'SearchStats', 'SeasonRules', 'SeasonCandidates', 'Deliverability', 'EuStock'],
   endpoints: builder => ({
     // Sorted potentialProfit desc by the server; L1 roots with on-sale goods only.
     getInsightCategories: builder.query<{ list: ICategoryInsight[] }, void>({
@@ -645,6 +688,24 @@ export const insightApi = createApi({
       query: body => ({ url: '/deliverability/propose-retire', method: 'POST', body }),
       invalidatesTags: (_res, _err, arg) => (arg.dryRun ? [] : ['Deliverability', 'RetireCandidates']),
     }),
+    // ---- EU stock ------------------------------------------------------------
+    // On-sale products with a measured EU-warehouse reading, most units first.
+    getEuStock: builder.query<IEuStockReport | undefined, { page: number; limit: number }>({
+      query: ({ page, limit }) => ({ url: '/eu-stock', params: { page, limit } }),
+      transformResponse: (r: ApiEnvelope<IEuStockReport>) =>
+        r?.data?.totals ? { ...r.data, list: toEuStockFlags<IEuStockRow>(r.data.list) } : undefined,
+      providesTags: ['EuStock'],
+    }),
+    // The flag for one page of goods ids (at most 100); goods without a reading are absent.
+    getEuStockByGoods: builder.query<IEuStockFlag[], number[]>({
+      query: ids => ({ url: '/eu-stock/by-goods', params: { ids: ids.join(',') } }),
+      transformResponse: (r: ApiEnvelope<{ list?: unknown }>) => {
+        // An errno envelope must read as a failure, never as "no product has EU stock".
+        if (!r || r.errno !== 0) throw new Error(r?.errmsg || 'EU stock lookup failed');
+        return toEuStockFlags(r.data?.list);
+      },
+      providesTags: ['EuStock'],
+    }),
     // ---- Wave 14: arrivals windows ----------------------------------------
     getArrivals: builder.query<IArrivalsInsight, { runs: 1 | 2 }>({
       query: ({ runs }) => ({ url: '/arrivals', params: { runs } }),
@@ -755,5 +816,7 @@ export const {
   useRestoreSeasonCandidateMutation,
   useRunSeasonCandidatesMutation,
   useGetDeliverabilityQuery,
+  useGetEuStockQuery,
+  useGetEuStockByGoodsQuery,
   useProposeUndeliverableMutation,
 } = insightApi;

@@ -103,6 +103,8 @@ export const ADMIN_MENU: MenuGroup[] = [
       // Wave 14: inventory governance (goods-management insight backend).
       // Which on-sale products CJ can deliver to our markets (goods-management insight backend).
       { path: '/admin/goods/deliverability', title: 'Deliverability', wired: true },
+      // Which on-sale products hold stock in an EU warehouse (the storefront chip moved here 2026-11-29).
+      { path: '/admin/goods/eu-stock', title: 'EU stock', wired: true },
       { path: '/admin/goods/retire', title: 'Retirement', wired: true },
       { path: '/admin/goods/arrivals', title: 'New arrivals', wired: true },
       { path: '/admin/goods/comment', title: 'Comments', wired: true },

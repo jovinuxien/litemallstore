@@ -91,3 +91,19 @@ over night rather than being complete on day one.
 - Copy must state the measurement, not a delivery promise (§3).
 - The PDP badge already exists (`euStock` on the detail payload, present only
   when a real measurement found units > 0).
+
+## Addendum 2026-11-29 — the card chip is gone; the flag is read in the admin
+
+User decision: the storefront product card no longer shows an "EU stock" chip. The index field,
+the search filter, the PDP badge and the checkout origin notes are unchanged. The flag is now
+visible to the administrator instead:
+
+- `GET /srv/private/admin/insight/eu-stock?page&limit` — on-sale CJ goods whose last stock check
+  found EU units, most units first: `{totals{onSale, checked, euStocked}, list[{goodsId, name,
+  picUrl, retailPrice, euUnits, euCountries, checkedAt}], total, page, limit, pages}`.
+  `checked` is the denominator: an unchecked product is unknown, not "none".
+- `GET /srv/private/admin/insight/eu-stock/by-goods?ids=1,2,3` (at most 100; errno 402 above) —
+  `{list[{goodsId, euUnits, euCountries}]}`, a row only for goods with a measured reading.
+
+Both read the same measurement as the storefront (`eu_stock_num > 0`). Admin surfaces: the Goods
+list tag and Goods > EU stock.

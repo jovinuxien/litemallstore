@@ -3076,7 +3076,57 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — currency selector REMOVED, currency by country only, DEPLOYED 2026-11-29 21:36 UTC (master `c3ce6db63`, image `build-c3ce6db63`, rollback tag `pre-20261129-noselector`); search price filter in the display currency live since 19:24 UTC the same day; display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
+### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag DEPLOYED 2026-11-29 23:24 UTC (master `12ebf99fb`, three containers on images `build-12ebf99fb`, rollback tags `pre-20261129-eustock`); currency selector removal live since 2026-11-29 21:36 UTC; search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started; no active assignment
+- **Status 2026-11-29 23:24 UTC — EU STOCK CHANGE MERGED + DEPLOYED (user: "go ahead"; run from the
+  session).** Master merged in first (CLAUDE.md only), ref moved to `12ebf99fb`, origin pushed. One
+  workstation build of the repo Dockerfile's builder stage from a clean `git archive` (BUILD
+  SUCCESS, SPA assertion OK in both gateway jars); the goods jar booted alone on dev :8082 with CJ
+  creds unset (Started 29 s, Flyway validated 66, new endpoints 401, PDP detail 200; stopped).
+  Bundles `~/litemall-deploys/{goods-eu-stock-admin,gwadmin-eu-stock,gwapi-eu-chip-removed}`
+  (jar sha256 `59e7659e…`, `c1bc90f3…`, `037ed485…`), VPS dirs
+  `/root/deploy-20261129-{goods,gwadmin,gwapi}-eustock`, rollback = `bash <dir>/rollback.sh`.
+  Shipped goods 23:22, admin 23:23, storefront 23:24 UTC; each healthy in 15 s, 0 ERRORs, running
+  jar == shipped jar. Preflight MemAvailable 5.5 GB, disk 37 G. No migration (validated 65), no
+  env, the VPS checkout NOT moved (`f47ade727`), master NOT pushed to `/opt/litemall.git`.
+  `verify.sh` ×3: `EuStockAdminService` in the running goods jar; both new endpoints 401 through
+  the admin edge; admin bundle `main.de06df94.js` carries the EU stock strings, deep link
+  `/admin/goods/eu-stock` 200; storefront bundle `main.50f8b98518716d08361a.js` has
+  `lm-card__eustock` 0 while the search filter string remains; probes 200 / 401. **Prod data the
+  admin page will list: 24,794 on sale, 23,436 checked, 1,601 with EU stock.** Real browser
+  against production: `/search?q=lamp&eu_flag=1` 12 cards and `/` 20 cards, 0 chips, filter still
+  present, 0 page errors. goods-management 1.23 GiB / 1.5 GiB (82%) at +3 min — the 2048m raise
+  noted 2026-11-05 is still open. The gateway-admin session had already shipped the tracking
+  panel the same day; this admin jar contains it. NOT seen: the admin pages with a signed-in
+  admin (USER-SIDE: Goods list tag, "EU stock only", Goods > EU stock).
+
+- **Status 2026-11-29 (late) — EU STOCK: CARD CHIP REMOVED, FLAG MOVED TO THE ADMIN SITE. BUILT,
+  not merged, not deployed (user ask the same day; storefront scope answered "only the card
+  chip").** Three modules on THIS branch (the goods-management and gateway-admin worktrees were
+  clean; the Deliverability precedent). No migration, no litemall-db/core change, no reindex, no env.
+  - **Storefront:** the "EU stock" chip is gone from `ProductCard` (code, styles, `card.euStock*`
+    strings en/sv/da). KEPT on purpose: the search "In EU stock" filter, the PDP "Ships from
+    Germany" badge + row, the checkout origin notes. The hit still carries `eu_flag`.
+  - **goods-management:** `EuStockAdminService` + two endpoints on `AdminInsightController`:
+    `GET /srv/private/admin/insight/eu-stock?page&limit` → `{totals{onSale, checked, euStocked},
+    list[{goodsId, name, picUrl, retailPrice, euUnits, euCountries, checkedAt}], total, page,
+    limit, pages}` (on-sale CJ goods with `eu_stock_num > 0`, most units first, 60 s cache, rides
+    the V65 deliverability row query) and `GET …/eu-stock/by-goods?ids=` (≤100, errno 402 above)
+    → `{list[{goodsId, euUnits, euCountries}]}`, rows only for goods WITH a reading (same
+    `WarehouseOriginService.measuredEuStock` the PDP uses; `euCountriesOf` made public).
+  - **gateway-admin:** Goods list shows a green tag "EU stock · DE · 230" under the name (one
+    batched lookup per page; a failed lookup shows a warning, never reads as "none") + an "EU
+    stock only" button; new page Goods > EU stock (`/admin/goods/eu-stock`, `EuStockPanel`).
+  - Checks: storefront jest **71 suites / 566 tests**, tsc 0, `i18n:check` 0, prod build clean,
+    `lm-card__eustock` 0 in the built bundle; goods-management suite **661 run / 0 failures / 8
+    skipped** (+5); admin jest **22 suites / 238 tests** (+6), tsc 0, prod build clean; headless
+    run of the BUILT admin bundle against a stub (`litemall-gateway-admin/docs/headless/eu-stock/`,
+    stub :4322) **10/10, 0 page errors**. NOT proven: the endpoints against a live stack or real
+    data (dev has 0 measured rows; first real rows = prod).
+  - Deploy = three containers (gateway-api, goods-management, gateway-admin), workstation-built
+    jars. The admin jar would also carry the order tracking panel (`37b4820af`, merged, never
+    shipped) and supersedes `gwadmin-tracking-panel`. goods-management still sits at the 1536m
+    memory limit noted 2026-11-05.
+
 - **Status 2026-11-29 21:36 UTC — CURRENCY SELECTOR REMOVED: MERGED + DEPLOYED (user ask the same
   day: no currency choice in header or footer, keep the currency by country; "go ahead").**
   Storefront only. `CurrencySwitcher` deleted; `currency.ts` resolves `?currency=` → country →
