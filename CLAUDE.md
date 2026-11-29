@@ -2275,7 +2275,18 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — hot keywords from the catalogue BUILT + MERGED 2026-11-30 (master `7fe837d15`, code `e38bf44ca`); deploy bundle `~/litemall-deploys/goods-hot-keywords` prepared, NOT shipped; prod still runs the 2026-11-23 image `build-a071c75ce` (deliverability, V65)
+### Worktree: `goods-management` — hot keywords from the catalogue DEPLOYED to trovemo.com 2026-11-29 23:58 UTC (image `build-7fe837d15`, rollback tag `pre-20261130`, mem_limit 2048m live); first keyword refresh NOT yet run (04:45 UTC nightly or admin "Refresh trending")
+- **Status 2026-11-29 23:58 UTC — DEPLOYED (user ran `ship.sh`; `verify.sh` run from the session).**
+  Master `ed3c9a74a` pushed to `/opt/litemall.git`, checkout refreshed before the recreate; the
+  replaced image was one from 2026-11-29 23:21 (a peer's deploy, contained in this jar's
+  source). Healthy in 15 s, Started 7.7 s, Flyway validated 65 / nothing applied. Verify:
+  running jar == shipped, 3/3 new classes, `mem_limit=2147483648`, env inside the container
+  STATS=true CATALOG=true TOP=8 MIN_RESULTS=12 MIN_FREQ=15 SCAN=150 (floor/anchor/enrich
+  unchanged), 0 ERROR / 0 DEBUG lines, refresh endpoint 401 through the admin edge, storefront
+  probes 200, 1.34 GiB / 2 GiB (67%). NOT yet seen: a refresh — the storefront still serves
+  "Gift Pack Early Access" until the 04:45 UTC nightly or an admin "Refresh trending"; then
+  `bash /root/deploy-20261130-goods/verify.sh keywords` (each served keyword `relaxed=False`,
+  total ≥ 12) and `docker logs … | grep 'search-stats trending'`.
 - **Status 2026-11-30 — HOT KEYWORDS: BUILT, MERGED, DEPLOY PREPARED, NOT SHIPPED.** Plan + as-built
   record: `litemall-goods-management/docs/plan-hot-keywords-2026-09-23.md` (approved by the user
   2026-11-29, all decisions as recommended). The storefront's only "Trending" chip and its search
