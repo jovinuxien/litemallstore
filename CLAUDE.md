@@ -1603,7 +1603,22 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — landed cost step 1 (real CJ freight) BUILT 2026-11-29 on `fix/order`, switched OFF by default, NOT merged, NOT deployed; carrier label + number wait live since 2026-11-28 (image `build-be61003a2`), its `verify.sh` still NOT run
+### Worktree: `order` — landed cost step 1 (real CJ freight) MERGED 2026-11-29 (master `17ddf84b2`), switched OFF by default; deploy bundle `~/litemall-deploys/order-real-freight` PREPARED, NOT SHIPPED (user runs it); carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+- **Status 2026-11-29 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge and
+  prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `17ddf84b2`
+  (`git push . fix/order:master`; MAIN's working tree not touched). Jar built on the workstation
+  from a clean `git archive` of that commit (JDK 21, `-pl litemall-order -am package`, BUILD EXIT
+  0; sha256 `263cf376…`), `CjFreightQuoteService$FreightCharge` + the boot string + the yml knob
+  found in it, booted alone on dev :18085 with CJ creds unset and the switch at its default:
+  Started 28.0 s, Flyway validated 66, "CJ real freight: DISABLED", 0 ERRORs, health 200,
+  freight-quote 401; stopped. Bundle `~/litemall-deploys/order-real-freight/` (`ship.sh` +
+  `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261129-order`, rollback tag
+  `pre-20261129`, image `build-17ddf84b2`). Order container only; no migration, no `.env.prod`
+  change (switch stays off); deploy.sh aborts unless the VPS compose file has the
+  `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED` passthrough, and under 5 G of free disk. `verify.sh`
+  ends with the `CJ freight for user` log lines — the evidence to read before the switch. This jar
+  supersedes `order-carrier-label`; never ship an older order bundle after it. User report:
+  `doc/landed-cost-step1-real-freight-2026-11-29.pdf`.
 - **Status 2026-11-29 — LANDED COST STEP 1 BUILT (user approved the plan the same day: larger-of
   rule, free shipping capped at the flat fee, switch OFF first, storefront copy by handoff).** Not
   merged, not deployed. No migration, no core/db change. Master merged in first.
