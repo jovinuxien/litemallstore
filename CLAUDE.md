@@ -1603,7 +1603,51 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — carrier label + local-carrier number wait DEPLOYED 2026-11-28 10:54 UTC (image `build-be61003a2`, rollback tag `pre-20261128`); `verify.sh` NOT yet run; order 11 auto-closed at 402 on 2026-11-26, its local-carrier mail still unproven
+### Worktree: `order` — landed cost step 1 (real CJ freight) MERGED 2026-11-29 (master `17ddf84b2`), switched OFF by default; deploy bundle `~/litemall-deploys/order-real-freight` PREPARED, NOT SHIPPED (user runs it); carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+- **Status 2026-11-29 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge and
+  prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `17ddf84b2`
+  (`git push . fix/order:master`; MAIN's working tree not touched). Jar built on the workstation
+  from a clean `git archive` of that commit (JDK 21, `-pl litemall-order -am package`, BUILD EXIT
+  0; sha256 `263cf376…`), `CjFreightQuoteService$FreightCharge` + the boot string + the yml knob
+  found in it, booted alone on dev :18085 with CJ creds unset and the switch at its default:
+  Started 28.0 s, Flyway validated 66, "CJ real freight: DISABLED", 0 ERRORs, health 200,
+  freight-quote 401; stopped. Bundle `~/litemall-deploys/order-real-freight/` (`ship.sh` +
+  `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261129-order`, rollback tag
+  `pre-20261129`, image `build-17ddf84b2`). Order container only; no migration, no `.env.prod`
+  change (switch stays off); deploy.sh aborts unless the VPS compose file has the
+  `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED` passthrough, and under 5 G of free disk. `verify.sh`
+  ends with the `CJ freight for user` log lines — the evidence to read before the switch. This jar
+  supersedes `order-carrier-label`; never ship an older order bundle after it. User report:
+  `doc/landed-cost-step1-real-freight-2026-11-29.pdf`.
+- **Status 2026-11-29 — LANDED COST STEP 1 BUILT (user approved the plan the same day: larger-of
+  rule, free shipping capped at the flat fee, switch OFF first, storefront copy by handoff).** Not
+  merged, not deployed. No migration, no core/db change. Master merged in first.
+  `CjFreightQuoteService.chargedFreight` is the ONE rule for what a CJ basket pays for shipping,
+  called by the checkout preview, `POST /srv/order/freight-quote` and submit: paying basket = the
+  larger of the flat rule and CJ's default-courier price (post-fx); free-shipping basket = CJ's
+  price above the cap, never below 0; no CJ price (outage, no lane, unresolvable line) = the flat
+  rule; the courier upgrade delta is added on top in every case. Knobs (yml placeholders + prod
+  compose passthroughs): `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED` (default false = today's charge)
+  and `LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP` (blank = the flat fee, read from system settings at
+  call time). Every CJ submit logs `CJ freight for user N to CC: flat …, CJ default …, upgrade …,
+  charged … (real freight off; on would charge …)` — with the switch off that line is the prod
+  evidence to read before turning it on; a WARN replaces it when the switch is on and CJ gave no
+  price. Boot line `CJ real freight: ENABLED|DISABLED`. freight-quote `source` gains `CJ_REAL`
+  when CJ's price decided the figure (breakdown still shows the flat rule).
+  Suite **491 run / 0 failures** (+21: `CjFreightQuoteServiceChargedFreightTest` 18, preview 1,
+  submit 2). Dev boot alone on :18085 with CJ creds unset and both knobs set by env: Started
+  24.5 s, Flyway validated 66, boot line "ENABLED … free shipping covers up to 5.50" (env binding
+  proven), 0 ERRORs, health 200, freight-quote 401 unauthenticated; stopped. NOT proven: any
+  non-flat figure (dev has no CJ creds; first one is seen in the prod log line).
+  ⚠ Known limits: products CJ cannot deliver (supplier-shipped, no lane) still get the flat
+  charge and still fail at placement; if the 15-min quote cache expires between preview and
+  submit the order total can differ from the preview. ⚠ Test gotcha: re-stubbing a
+  `thenCallRealMethod` stub with `when(...)` runs the real method — use `doReturn(...).when(...)`.
+  RAISED for gateway-api (must be live BEFORE the switch is turned on):
+  `litemall-order/docs/handoff-gateway-api-real-freight.md` — `CJ_REAL` label, the "free over"
+  hint, and the delivery/FAQ copy that still says flat €6.93 / free from €76.21.
+  Next: user says merge → deploy bundle (order container only, switch off) → read a few days of
+  the log line → `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED=true` in `.env.prod` + recreate.
 - **Status 2026-11-28 10:54 UTC — DEPLOYED (user ran `ship.sh`); `verify.sh` NOT yet run.** Master
   `236d72894..6b9436732` pushed to `/opt/litemall.git`; preflight MemAvailable 5,122 MB, **disk
   6 G free** (deploy.sh aborts at 5 G — the next deploy on this host needs old `pre-*`/`build-*`
@@ -3032,7 +3076,64 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — display currency stage A LIVE on trovemo.com since 2026-11-28 16:17 UTC (show SEK/DKK/NOK/GBP by visitor country, charge EUR; image `build-ca0103c47`, rollback tag `pre-20261128`, off again = `deactivate.sh`); stage B (charge local currency) not started
+### Worktree: `gateway-api` — currency selector REMOVED, currency by country only, DEPLOYED 2026-11-29 21:36 UTC (master `c3ce6db63`, image `build-c3ce6db63`, rollback tag `pre-20261129-noselector`); search price filter in the display currency live since 19:24 UTC the same day; display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
+- **Status 2026-11-29 21:36 UTC — CURRENCY SELECTOR REMOVED: MERGED + DEPLOYED (user ask the same
+  day: no currency choice in header or footer, keep the currency by country; "go ahead").**
+  Storefront only. `CurrencySwitcher` deleted; `currency.ts` resolves `?currency=` → country →
+  EUR; the `lm_cur` cookie is no longer read or written and is expired at boot; `?currency=`
+  stays as an unadvertised per-page-load link override; specs use `__setCurrency`. Record:
+  `litemall-gateway-api/docs/spec-display-currency.md` §4b. jest 71 suites / 567 tests, tsc 0,
+  `i18n:check` 0; headless display-currency 69/69 (local build AND the bundle inside the shipped
+  jar), price-filter 26/26, 0 page errors. Master `c3ce6db63` (ref move + origin). Bundle
+  `~/litemall-deploys/gwapi-no-currency-selector/` (jar sha256 `53fdb078…`), VPS dir
+  `/root/deploy-20261129-gwapi-noselector`, image `build-c3ce6db63`, rollback tag
+  `pre-20261129-noselector` (= the price-filter image; `pre-20261129` still names the image
+  before that). Healthy in 15 s, Started 5.9 s, ECB rates loaded, 0 ERRORs. `verify.sh`: running
+  jar == shipped, `lm-cur--header/footer` 0 in the bundle, env unchanged, SE → SEK / DE → EUR /
+  GB → GBP, probes 200 / 401, bundle `main.77e1617a8e0b74a3589b.js`, 434 MiB / 1 GiB. Real
+  browser against production (Swedish IP): no selector on `/` and `/search`, prices in kr with
+  no link override, no `lm_cur` cookie, 0 page errors. VPS checkout not moved (`f47ade727`).
+- **Status 2026-11-29 19:24 UTC — PRICE FILTER MERGED + DEPLOYED (user: "go ahead with merge and
+  deployement"; run from the session).** Master merged into the branch first (3 peer commits,
+  admin + order only), ref moved with `git push . fix/gateway-api:master` → `9e75d72d1`, pushed to
+  origin. Jar built on the workstation in the repo Dockerfile's builder stage from a clean
+  `git archive` (BUILD EXIT 0, SPA assertion OK, sha256 `6aae4b93…`); the headless harness re-run
+  against the bundle INSIDE that jar: 26/26. Bundle `~/litemall-deploys/gwapi-price-filter/`, VPS
+  dir `/root/deploy-20261129-gwapi-pricefilter`. Preflight MemAvailable 5,297 MB, disk 38 G;
+  previous image `25573b97…` tagged `pre-20261129`; ONLY gateway-api recreated: healthy in 15 s,
+  Started 6.3 s, "ECB reference rates loaded, fixed 2026-11-27", 0 ERRORs. `verify.sh`: running
+  jar == shipped, new strings present and "Price in euros" gone, display currency env unchanged,
+  probes 200 / 401, bundle `main.800e00cb42e80a3e6244.js`, 445 MiB / 1 GiB.
+  **Real browser against production** (`/search?q=lamp&currency=SEK`): heading "Price (kr)",
+  range 0–1401; typed 100–300 → request `price=8.88,26.81`, 2,269 → 793 results, chips
+  "≥ 100 kr / ≤ 300 kr", every listed price inside 100–300 kr, 0 page errors.
+  ⚠ This deploy did NOT push master to `/opt/litemall.git` and did NOT move the VPS checkout
+  (still `f47ade727`): master carries an order compose change (real CJ freight, off by default)
+  that belongs to the order deploy. MAIN's working tree is stale after this ref-only merge.
+  RAISED by order for this worktree, not started: `litemall-order/docs/handoff-gateway-api-real-freight.md`.
+- **Status 2026-11-29 — SEARCH PRICE FILTER IN THE DISPLAY CURRENCY BUILT (plan approved by the
+  user the same day; record `litemall-gateway-api/docs/spec-display-currency.md` §4a).** Build
+  record; deploy record above. Storefront only: no backend, no migration, no env, no reindex. Closes the limit
+  stage A shipped with (the filter took euros beside krona prices).
+  - `modules/search/instantsearch/PriceRangeInput.tsx`: the stock `<RangeInput>` while prices are
+    euros; with a converted display the same markup on `useRange` (cent precision), range and
+    applied bounds shown in the display currency, typed values converted to EURO bounds
+    (`displayBoundToEur` in `money.ts`: the first / last cent whose price READS as the typed
+    figure). The refinement and `?price=` URL stay in euros. Heading "Price (kr)" / "Price (£)"
+    (`rail.priceIn`, en/sv/da; `rail.priceEur` is gone); chips read "≥ 100 kr".
+  - ⚠ **The headless run CAUGHT a real defect:** the range connector re-rounds its input with
+    floor/ceil on `value * 100` in binary floating point (9.04 * 100 = 903.99…), so 9.03 went out
+    and a "99 kr" product entered a "from 100 kr" search. `forConnector` nudges each bound inward
+    by 1e-7; a spec pins every cent from 0 to 300. The unit specs alone had passed.
+  - Checks: jest **72 suites / 572 tests** (was 71 / 554), tsc 0, `i18n:check` 0, prod build clean;
+    headless real-click run of the built bundle `docs/headless/price-filter/` **26/26, 0 page
+    errors** (SEK, sv, da + DKK, GBP, EUR, feature off); stage A harness 67/67. Production,
+    read-only: `/srv/search` honours cent bounds (`price=9.04,27.28` → 789 hits, `9,28` → 808).
+  - Known limits, both older than this change: the range ends at the top price bucket (€125 /
+    1,377 kr) — a bound typed above it is pulled back to it; the dynamic "Variant price" facet
+    renders a range box whose refinement the search adapter never sends (`numericToPrice` maps
+    `price` only), so that box filters nothing in any currency.
+  - Deploy = gateway-api container only, workstation-built jar, after merge, on the user's word.
 - **Status 2026-11-28 16:17 UTC — STAGE A DEPLOYED + ACTIVATED (user: "go ahead"; bundle
   `gwapi-display-currency-2`, run from the session).** First `ship.sh` aborted at its own disk check
   (5 G free). Cause was NOT the deploys: MySQL binary logs held 29 G (30-day default, ~1 G a day

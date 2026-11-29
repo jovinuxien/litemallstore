@@ -1,7 +1,8 @@
 # Headless acceptance — display currency (stage A)
 
 Real-click run of the BUILT storefront bundle against a stub edge (no Java stack). Spec:
-`../../spec-display-currency.md` §5. Last run 2026-11-15: 67/67 assertions, 0 page errors.
+`../../spec-display-currency.md` §5 and §4b. Last run 2026-11-29 (selector removed, currency by
+country only): 69/69 assertions, 0 page errors.
 
 ```bash
 cd litemall-gateway-api/src/main/webapp && npm run -s webapp:prod          # → target/classes/static

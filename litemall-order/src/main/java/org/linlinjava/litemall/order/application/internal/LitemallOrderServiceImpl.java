@@ -353,15 +353,18 @@ public class LitemallOrderServiceImpl implements LitemallIOrderService {
                             item.getGoodsId().getId(), item.getNumber() == null ? 0 : item.getNumber(),
                             item.getPrice() == null ? null : item.getPrice().getAmount()))
                     .collect(Collectors.toList());
-            freightPrice = freightCalculationService.quote(freightLines,
+            FreightCalculationService.FreightQuote flatQuote = freightCalculationService.quote(freightLines,
                     command.getCountryCode(), addressAggregate.getProvince(), checkedGoodsPrice,
-                    LitemallOrderAggregate.SOURCE_CJ.equals(orderSource)).getFreight();
-            // Wave 24.1: a CJ cart with a courier pick pays the flat rule PLUS the exact
-            // price difference over the default line — the same upgradeDelta the checkout
-            // preview added, so preview and charge agree. Unknown/absent pick, CJ outage,
-            // or an unpriceable line all yield 0 (today's charge), never an error.
+                    LitemallOrderAggregate.SOURCE_CJ.equals(orderSource));
+            freightPrice = flatQuote.getFreight();
+            // CJ carts: ONE implementation — CjFreightQuoteService.chargedFreight — shared with
+            // the checkout preview, so preview and charge agree. Flat rule + courier upgrade
+            // delta (Wave 24.1); with litemall.order.cj.real-freight-enabled, CJ's real
+            // default-courier price where it exceeds the flat rule (landed cost step 1).
+            // CJ outage / no lane / unpriceable line ⇒ the flat rule, never an error.
             if (LitemallOrderAggregate.SOURCE_CJ.equals(orderSource)) {
-                freightPrice = freightPrice.add(cjFreightQuoteService.upgradeDelta(
+                var charge = cjFreightQuoteService.chargedFreight(freightPrice,
+                        FreightCalculationService.SOURCE_FREE_MIN.equals(flatQuote.getSource()),
                         command.getCountryCode(),
                         cartList.stream()
                                 .filter(Objects::nonNull)
@@ -369,7 +372,15 @@ public class LitemallOrderServiceImpl implements LitemallIOrderService {
                                         item.getProductId() == null ? null : item.getProductId().getId(),
                                         item.getNumber()))
                                 .collect(Collectors.toList()),
-                        command.getCjLogisticName()));
+                        command.getCjLogisticName());
+                freightPrice = charge.charged();
+                if (charge.realFreightOn() && charge.cjDefault() == null) {
+                    log.warn("CJ freight for user {} to {}: CJ gave no default-courier price — charging the flat rule ({})",
+                            command.getUserId(), command.getCountryCode(), charge.describe());
+                } else {
+                    log.info("CJ freight for user {} to {}: {}",
+                            command.getUserId(), command.getCountryCode(), charge.describe());
+                }
             }
         }
         // Other money available，For example, user points

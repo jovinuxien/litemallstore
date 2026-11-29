@@ -29,6 +29,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -97,6 +98,30 @@ class CheckoutSummaryUpgradeDeltaTest {
         when(cartServiceLayer.listAllCartItems(any())).thenReturn(List.of(cartLine));
 
         when(orderSourceResolver.resolve(anyList())).thenReturn(LitemallOrderAggregate.SOURCE_CJ);
+        // The real rule on the mock: real freight is off there (field default), so the charge
+        // is flat + the stubbed upgrade delta — the numbers these tests have always pinned.
+        when(cjFreightQuoteService.chargedFreight(any(), anyBoolean(), any(), anyList(), any()))
+                .thenCallRealMethod();
+    }
+
+    @Test
+    void cjPreview_chargesExactlyWhatTheSharedRuleAnswers() {
+        // Landed cost step 1: whatever chargedFreight decides (here CJ's real price beat the
+        // flat 8) is the previewed freight — and the flat figure + paying-basket flag reach it.
+        // doReturn: re-stubbing a call-real-method stub with when(...) would run the real method.
+        org.mockito.Mockito.doReturn(new CjFreightQuoteService.FreightCharge(new BigDecimal("8.00"),
+                        new BigDecimal("22.00"), new BigDecimal("0.00"), new BigDecimal("22.00"),
+                        new BigDecimal("22.00"), true))
+                .when(cjFreightQuoteService).chargedFreight(any(), anyBoolean(), any(), anyList(), any());
+
+        CheckoutSummaryDto dto = service.summarize(USER, null, null, "DE", null);
+
+        assertEquals(0, dto.getFreightPrice().compareTo(new BigDecimal("22.00")));
+        assertEquals(0, dto.getOrderTotalPrice().compareTo(new BigDecimal("72.00")));
+        org.mockito.Mockito.verify(cjFreightQuoteService).chargedFreight(
+                org.mockito.ArgumentMatchers.argThat(f -> f != null && f.compareTo(new BigDecimal("8")) == 0),
+                eq(false), eq("DE"),
+                eq(List.of(new CjFreightQuoteService.QuoteItem(7, 1))), org.mockito.ArgumentMatchers.isNull());
     }
 
     @Test

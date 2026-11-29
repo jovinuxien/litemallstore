@@ -7,7 +7,9 @@ import org.linlinjava.litemall.order.infrastructure.services.acl.facades.CjDrops
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsOption;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjOrderPlacement;
 import org.slf4j.Logger;
+import org.linlinjava.litemall.core.system.SystemConfig;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -48,8 +50,30 @@ public class CjFreightQuoteService {
             .expireAfterWrite(Duration.ofMinutes(15))
             .build();
 
+    /**
+     * Landed cost step 1: when true, a CJ basket is charged CJ's real price for the default
+     * courier where that exceeds the flat rule ({@link #chargedFreight}). False = the flat
+     * rule plus the upgrade delta, exactly as before.
+     */
+    private final boolean realFreightEnabled;
+    /**
+     * How much real shipping a free-shipping basket gets for free; the customer pays what CJ
+     * charges above it. Null = the flat fee ({@code litemall_express_freight_value}), read at
+     * call time because system settings can change without a restart.
+     */
+    private final BigDecimal freeShippingCap;
+
+    /** Real freight off — today's charge. Kept for callers that only quote. */
     public CjFreightQuoteService(CjDropshipOrderFacade cjOrderFacade, CjOrderLineResolver lineResolver,
-                                 @Value("${litemall.order.fx-usd-eur:1.0}") BigDecimal fxUsdEur) {
+                                 BigDecimal fxUsdEur) {
+        this(cjOrderFacade, lineResolver, fxUsdEur, false, null);
+    }
+
+    @Autowired
+    public CjFreightQuoteService(CjDropshipOrderFacade cjOrderFacade, CjOrderLineResolver lineResolver,
+                                 @Value("${litemall.order.fx-usd-eur:1.0}") BigDecimal fxUsdEur,
+                                 @Value("${litemall.order.cj.real-freight-enabled:false}") boolean realFreightEnabled,
+                                 @Value("${litemall.order.cj.free-shipping-cap:}") String freeShippingCap) {
         this.cjOrderFacade = cjOrderFacade;
         this.lineResolver = lineResolver;
         if (fxUsdEur == null || fxUsdEur.signum() <= 0) {
@@ -58,6 +82,31 @@ public class CjFreightQuoteService {
         } else {
             this.fxUsdEur = fxUsdEur;
         }
+        this.realFreightEnabled = realFreightEnabled;
+        this.freeShippingCap = parseCap(freeShippingCap);
+        if (realFreightEnabled) {
+            log.info("CJ real freight: ENABLED (charge the larger of the flat rule and CJ's default-courier price; "
+                    + "free shipping covers up to {})",
+                    this.freeShippingCap == null ? "the flat fee" : this.freeShippingCap.toPlainString());
+        } else {
+            log.info("CJ real freight: DISABLED — CJ baskets pay the flat rule (submit logs what real freight would charge)");
+        }
+    }
+
+    private static BigDecimal parseCap(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            BigDecimal cap = new BigDecimal(raw.trim());
+            if (cap.signum() >= 0) {
+                return cap.setScale(2, RoundingMode.HALF_UP);
+            }
+        } catch (NumberFormatException ignored) {
+            // falls through to the warning
+        }
+        log.warn("litemall.order.cj.free-shipping-cap='{}' is not a non-negative amount — using the flat fee", raw);
+        return null;
     }
 
     /**
@@ -122,6 +171,77 @@ public class CjFreightQuoteService {
                 .orElse(null);
         BigDecimal delta = delta(selected, cjOrderFacade.chooseLogistics(offered, null));
         return delta == null ? ZERO_2DP : delta;
+    }
+
+    /**
+     * What one CJ basket is charged for shipping, and how the figure came about.
+     *
+     * @param flat          what the flat rule charges (0.00 when free shipping applied)
+     * @param cjDefault     CJ's price for the default courier in store currency; null when CJ
+     *                      gave none (outage, no lane, unresolvable line)
+     * @param upgradeDelta  the surcharge for the customer's courier pick, 0.00 without one
+     * @param realBase      what the real-freight rule charges before the upgrade delta
+     * @param charged       the amount to charge: (realBase when the rule is on, else flat) + delta
+     * @param realFreightOn whether the rule decided {@code charged}
+     */
+    public record FreightCharge(BigDecimal flat, BigDecimal cjDefault, BigDecimal upgradeDelta,
+                                BigDecimal realBase, BigDecimal charged, boolean realFreightOn) {
+
+        /** One line for the submit log; reads the same with the rule on or off. */
+        public String describe() {
+            return "flat " + flat + ", CJ default " + (cjDefault == null ? "unavailable" : cjDefault)
+                    + ", upgrade " + upgradeDelta + ", charged " + charged
+                    + (realFreightOn ? " (real freight on)"
+                            : " (real freight off; on would charge " + realBase.add(upgradeDelta) + ")");
+        }
+    }
+
+    /**
+     * Landed cost step 1 — the ONE implementation of what a CJ basket pays for shipping, called
+     * by the checkout preview, the freight-quote endpoint and submit so they cannot disagree.
+     * <ul>
+     *   <li>paying basket: the larger of the flat rule and CJ's default-courier price;</li>
+     *   <li>free-shipping basket: CJ's price above the cap (default: the flat fee), never
+     *       below zero;</li>
+     *   <li>CJ price unavailable: the flat rule, unchanged — never an error;</li>
+     *   <li>the courier upgrade delta is added on top in every case.</li>
+     * </ul>
+     * With the switch off the charge is flat + delta as before; the would-be figure is still
+     * computed (from the same cached quote) so submit can log it.
+     */
+    public FreightCharge chargedFreight(BigDecimal flat, boolean freeShippingApplied, String countryCode,
+                                        List<QuoteItem> items, String selectedLogisticName) {
+        BigDecimal safeFlat = (flat == null ? BigDecimal.ZERO : flat).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal delta = upgradeDelta(countryCode, items, selectedLogisticName);
+        if (delta == null) {
+            delta = ZERO_2DP;
+        }
+        BigDecimal cjDefault = null;
+        List<CjLogisticsOption> offered = options(countryCode, items);
+        if (offered != null && !offered.isEmpty()) {
+            CjLogisticsOption def = cjOrderFacade.chooseLogistics(offered, null);
+            if (def != null && def.getLogisticPrice() != null && def.getLogisticPrice().signum() >= 0) {
+                cjDefault = def.getLogisticPrice().setScale(2, RoundingMode.HALF_UP);
+            }
+        }
+        BigDecimal realBase = realBase(safeFlat, freeShippingApplied, cjDefault);
+        BigDecimal charged = (realFreightEnabled ? realBase : safeFlat).add(delta);
+        return new FreightCharge(safeFlat, cjDefault, delta, realBase, charged, realFreightEnabled);
+    }
+
+    private BigDecimal realBase(BigDecimal flat, boolean freeShippingApplied, BigDecimal cjDefault) {
+        if (cjDefault == null) {
+            return flat;
+        }
+        if (!freeShippingApplied) {
+            return flat.max(cjDefault);
+        }
+        BigDecimal cap = freeShippingCap;
+        if (cap == null) {
+            BigDecimal flatFee = SystemConfig.getFreight();
+            cap = flatFee == null ? BigDecimal.ZERO : flatFee;
+        }
+        return cjDefault.subtract(cap).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
 
     /**

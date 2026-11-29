@@ -1,6 +1,14 @@
 # Plan — landed cost: stop selling orders that lose money (2026-11-15)
 
-Status: **STEP 0 DONE 2026-11-15 — findings in `findings-freight-probe-2026-11-15.md`. Steps
+Status: **STEP 1 BUILT 2026-11-29 on `fix/order`, SWITCHED OFF by default, not merged, not
+deployed** (user approved: larger-of rule, free shipping capped at the flat fee, switch off
+first). One rule, `CjFreightQuoteService.chargedFreight`, behind preview, freight-quote and
+submit; knobs `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED` (false) and
+`LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP` (blank = flat fee); every CJ submit logs `CJ freight for
+user … : flat …, CJ default …, charged … (real freight off; on would charge …)`. Storefront
+copy: `handoff-gateway-api-real-freight.md`. Suite 491 run / 0 failures.
+
+Earlier status: **STEP 0 DONE 2026-11-15 — findings in `findings-freight-probe-2026-11-15.md`. Steps
 1–3 NOT APPROVED, NO CODE YET.** The probe changed the picture: of 223 sampled on-sale products,
 26 are removed at CJ, 112 are supplier-shipped with no courier to SE/DE/DK/FR, 17 ship to Germany
 only, and of the 66 that ship from China 26 lose money on a single-item order. A "stop selling

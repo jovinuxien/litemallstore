@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { isConverted } from 'app/shared/util/currency';
+import { displayUnit, money } from 'app/shared/util/money';
 import {
   ClearRefinements,
   Configure,
@@ -29,6 +30,7 @@ import CategoryTree from './instantsearch/CategoryTree';
 import { emptyStateCopy, hasRefinements } from './instantsearch/emptyStateCopy';
 import { FacetGroupMeta, FacetProbeStatus, readFacetGroups, shouldShowFacet } from './instantsearch/facetVisibility';
 import CatalogTreeNav from './instantsearch/CatalogTreeNav';
+import PriceRangeInput, { isMoneyRangeField } from './instantsearch/PriceRangeInput';
 import ProductHit from './instantsearch/ProductHit';
 import SearchUnavailableState from './instantsearch/SearchUnavailableState';
 import { createSearchClient, PRIMARY_INDEX, sortIndex } from './instantsearch/litemallSearchClient';
@@ -246,7 +248,11 @@ const DynamicExtraFacets: React.FC<{ categoryId?: string }> = ({ categoryId }) =
         <section className="lm-isearch__facet" key={g.field}>
           <h3>{facetHeading(g.field, t)}</h3>
           {g.type === 'interval' ? (
-            <RangeInput attribute={g.field} translations={widget.rangeInput} />
+            isMoneyRangeField(g.field) ? (
+              <PriceRangeInput attribute={g.field} translations={widget.rangeInput} />
+            ) : (
+              <RangeInput attribute={g.field} translations={widget.rangeInput} />
+            )
           ) : (
             <RefinementList attribute={g.field} limit={8} showMore translations={widget.refinementList} />
           )}
@@ -466,7 +472,10 @@ const SearchView: React.FC = () => {
                   ? t('rail.groupBuy')
                   : item.attribute === 'eu_flag'
                     ? t('rail.inEuStock')
-                    : r.label,
+                    : r.type === 'numeric' && isConverted() && isMoneyRangeField(item.attribute)
+                      ? // The refinement holds euros; the shopper typed (and reads) their own currency.
+                        `${r.operator === '>=' ? '≥' : r.operator === '<=' ? '≤' : r.operator} ${money(r.value)}`
+                      : r.label,
         })),
       })),
     [categoryNames, t]
@@ -523,9 +532,10 @@ const SearchView: React.FC = () => {
             <BrandFacet categoryId={params.id} />
 
             <section className="lm-isearch__facet">
-              {/* The index is priced in euros; with a converted display the box still takes euros — say so. */}
-              <h3>{isConverted() ? t('rail.priceEur') : t('rail.price')}</h3>
-              <RangeInput attribute="price" translations={widget.rangeInput} />
+              {/* The index is priced in euros; PriceRangeInput takes the visitor's
+                  currency and converts the bounds — the heading names the unit. */}
+              <h3>{isConverted() ? t('rail.priceIn', { unit: displayUnit() }) : t('rail.price')}</h3>
+              <PriceRangeInput attribute="price" translations={widget.rangeInput} />
             </section>
 
             {/* Wave-19 coupon_flag / Wave-21 groupon_flag toggles ride the

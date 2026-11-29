@@ -11,9 +11,15 @@ import { useSyncExternalStore } from 'react';
  * Same tiny observable shape as `i18n/locale.ts` and `shared/config/siteConfig.ts`,
  * and not Redux for the same reason: `money.ts` reads it outside React.
  *
- * RESOLUTION ORDER (first hit that is ENABLED wins): `?currency=` query → cookie
- * `lm_cur` → the edge's suggestion for the visitor's country (Cloudflare's
- * CF-IPCountry: SE→SEK, DK→DKK, NO→NOK, GB→GBP) → EUR.
+ * THE VISITOR DOES NOT CHOOSE (user decision 2026-11-29): there is no selector and no
+ * remembered preference. The currency follows the visitor's COUNTRY as the edge saw it
+ * (Cloudflare's CF-IPCountry: SE→SEK, DK→DKK, NO→NOK, GB→GBP, all else EUR).
+ *
+ * RESOLUTION ORDER (first hit that is ENABLED wins): `?currency=` query → the edge's
+ * country suggestion → EUR. The query is an unadvertised link override for testing
+ * and support; it holds for that page load only and is never stored. The old `lm_cur`
+ * cookie (written by the selector that existed 2026-11-28/29) is no longer read and
+ * is expired at boot, so nobody stays pinned to a choice they can no longer change.
  *
  * ENABLED currencies and rates come from `GET /auth/currency` (env
  * `LITEMALL_CURRENCY_DISPLAY`, default `EUR` = feature off). A currency is enabled
@@ -35,14 +41,13 @@ export const CURRENCY_COOKIE = 'lm_cur';
 export const CURRENCY_QUERY_PARAM = 'currency';
 const CACHE_KEY = 'lm_cur_cache';
 const CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 export const isCurrency = (v: unknown): v is Currency => typeof v === 'string' && (SUPPORTED_CURRENCIES as readonly string[]).includes(v);
 
 export interface CurrencyState {
   /** Currency prices are written in right now. Always a member of `enabled`. */
   currency: Currency;
-  /** Currencies on offer; always starts with EUR. Length 1 ⇒ feature off, no selector. */
+  /** Currencies the edge can convert to; always starts with EUR. Length 1 ⇒ feature off. */
   enabled: Currency[];
   /** Units per ONE euro (ECB reference rate) for each enabled non-euro currency. */
   rates: Partial<Record<Currency, number>>;
@@ -94,23 +99,13 @@ export const isConverted = (): boolean => state.currency !== CHARGE_CURRENCY;
 export const currencyRenderKey = (s: CurrencyState = state): string => `${s.currency}|${s.currency === CHARGE_CURRENCY ? '' : s.rates[s.currency]}`;
 
 // ---------------------------------------------------------------------------
-// Preference (query / cookie)
+// Resolution (link override / country)
 // ---------------------------------------------------------------------------
 
-const readCookie = (): Currency | null => {
-  if (typeof document === 'undefined') return null;
-  const hit = document.cookie
-    .split(';')
-    .map(c => c.trim())
-    .find(c => c.startsWith(`${CURRENCY_COOKIE}=`));
-  const value = hit ? decodeURIComponent(hit.slice(CURRENCY_COOKIE.length + 1)).toUpperCase() : null;
-  return isCurrency(value) ? value : null;
-};
-
-const writeCookie = (currency: Currency): void => {
+/** Expires the cookie the removed selector used to write. */
+const clearLegacyCookie = (): void => {
   if (typeof document === 'undefined') return;
-  const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; Secure' : '';
-  document.cookie = `${CURRENCY_COOKIE}=${currency}; Path=/; Max-Age=${COOKIE_MAX_AGE_SECONDS}; SameSite=Lax${secure}`;
+  if (document.cookie.includes(`${CURRENCY_COOKIE}=`)) document.cookie = `${CURRENCY_COOKIE}=; Path=/; Max-Age=0`;
 };
 
 const readQuery = (): Currency | null => {
@@ -119,9 +114,9 @@ const readQuery = (): Currency | null => {
   return isCurrency(value) ? value : null;
 };
 
-/** Query beats cookie beats the country suggestion; anything not enabled falls through to EUR. */
+/** The link override beats the country suggestion; anything not enabled falls through to EUR. */
 const resolve = (enabled: readonly Currency[], suggestion: Currency): Currency => {
-  for (const candidate of [readQuery(), readCookie(), suggestion]) {
+  for (const candidate of [readQuery(), suggestion]) {
     if (candidate && enabled.includes(candidate)) return candidate;
   }
   return CHARGE_CURRENCY;
@@ -185,16 +180,8 @@ const writeCache = (answer: EdgeAnswer | null): void => {
 };
 
 // ---------------------------------------------------------------------------
-// Public actions
+// Boot
 // ---------------------------------------------------------------------------
-
-/** The visitor picks a currency. Remembered in the cookie; ignored unless enabled. */
-export const setCurrency = (currency: Currency): Currency => {
-  const target = state.enabled.includes(currency) ? currency : CHARGE_CURRENCY;
-  writeCookie(target);
-  setState({ ...state, currency: target });
-  return target;
-};
 
 let inFlight: Promise<void> | null = null;
 
@@ -204,6 +191,7 @@ let inFlight: Promise<void> | null = null;
  */
 export const initCurrency = (): Promise<void> => {
   if (inFlight) return inFlight;
+  clearLegacyCookie();
   const cached = readCache();
   if (cached) apply(cached);
   inFlight = fetch('/auth/currency', { headers: { Accept: 'application/json' } })
@@ -222,6 +210,13 @@ export const initCurrency = (): Promise<void> => {
 
 /** Test seam: apply an edge answer directly. */
 export const __applyCurrencyAnswer = (answer: EdgeAnswer | null): void => apply(answer);
+
+/** Test seam: write prices in an enabled currency. Nothing is stored; production code never calls this. */
+export const __setCurrency = (currency: Currency): Currency => {
+  const target = state.enabled.includes(currency) ? currency : CHARGE_CURRENCY;
+  setState({ ...state, currency: target });
+  return target;
+};
 
 /** Test seam: back to boot state (EUR only, cookie + cache cleared). */
 export const __resetCurrency = (): void => {

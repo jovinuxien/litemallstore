@@ -154,11 +154,15 @@ public class CheckoutSummaryService {
                         item.getPrice() == null ? null : item.getPrice().getAmount()))
                 .collect(Collectors.toList());
         boolean cjFulfilled = LitemallOrderAggregate.SOURCE_CJ.equals(safeSource(checked));
-        BigDecimal freight = freightCalculationService.quote(lines, countryCode,
-                address == null ? null : address.getProvince(), goodsTotal, cjFulfilled).getFreight();
+        FreightCalculationService.FreightQuote flatQuote = freightCalculationService.quote(lines, countryCode,
+                address == null ? null : address.getProvince(), goodsTotal, cjFulfilled);
+        BigDecimal freight = flatQuote.getFreight();
         if (cjFulfilled) {
-            freight = freight.add(cjFreightQuoteService.upgradeDelta(
-                    countryCode, quoteItems(checked), cjLogisticName));
+            // Landed cost step 1: the same chargedFreight submit calls (real CJ price where it
+            // exceeds the flat rule, when switched on; flat + upgrade delta otherwise).
+            freight = cjFreightQuoteService.chargedFreight(freight,
+                    FreightCalculationService.SOURCE_FREE_MIN.equals(flatQuote.getSource()),
+                    countryCode, quoteItems(checked), cjLogisticName).charged();
         }
         return freight;
     }
