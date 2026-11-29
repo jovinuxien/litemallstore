@@ -3076,7 +3076,29 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag BUILT 2026-11-29, NOT merged, NOT deployed (storefront + goods-management + gateway-admin, one branch); currency selector removal live since 2026-11-29 21:36 UTC (master `c3ce6db63`, image `build-c3ce6db63`, rollback tag `pre-20261129-noselector`); search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started
+### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag DEPLOYED 2026-11-29 23:24 UTC (master `12ebf99fb`, three containers on images `build-12ebf99fb`, rollback tags `pre-20261129-eustock`); currency selector removal live since 2026-11-29 21:36 UTC; search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started; no active assignment
+- **Status 2026-11-29 23:24 UTC — EU STOCK CHANGE MERGED + DEPLOYED (user: "go ahead"; run from the
+  session).** Master merged in first (CLAUDE.md only), ref moved to `12ebf99fb`, origin pushed. One
+  workstation build of the repo Dockerfile's builder stage from a clean `git archive` (BUILD
+  SUCCESS, SPA assertion OK in both gateway jars); the goods jar booted alone on dev :8082 with CJ
+  creds unset (Started 29 s, Flyway validated 66, new endpoints 401, PDP detail 200; stopped).
+  Bundles `~/litemall-deploys/{goods-eu-stock-admin,gwadmin-eu-stock,gwapi-eu-chip-removed}`
+  (jar sha256 `59e7659e…`, `c1bc90f3…`, `037ed485…`), VPS dirs
+  `/root/deploy-20261129-{goods,gwadmin,gwapi}-eustock`, rollback = `bash <dir>/rollback.sh`.
+  Shipped goods 23:22, admin 23:23, storefront 23:24 UTC; each healthy in 15 s, 0 ERRORs, running
+  jar == shipped jar. Preflight MemAvailable 5.5 GB, disk 37 G. No migration (validated 65), no
+  env, the VPS checkout NOT moved (`f47ade727`), master NOT pushed to `/opt/litemall.git`.
+  `verify.sh` ×3: `EuStockAdminService` in the running goods jar; both new endpoints 401 through
+  the admin edge; admin bundle `main.de06df94.js` carries the EU stock strings, deep link
+  `/admin/goods/eu-stock` 200; storefront bundle `main.50f8b98518716d08361a.js` has
+  `lm-card__eustock` 0 while the search filter string remains; probes 200 / 401. **Prod data the
+  admin page will list: 24,794 on sale, 23,436 checked, 1,601 with EU stock.** Real browser
+  against production: `/search?q=lamp&eu_flag=1` 12 cards and `/` 20 cards, 0 chips, filter still
+  present, 0 page errors. goods-management 1.23 GiB / 1.5 GiB (82%) at +3 min — the 2048m raise
+  noted 2026-11-05 is still open. The gateway-admin session had already shipped the tracking
+  panel the same day; this admin jar contains it. NOT seen: the admin pages with a signed-in
+  admin (USER-SIDE: Goods list tag, "EU stock only", Goods > EU stock).
+
 - **Status 2026-11-29 (late) — EU STOCK: CARD CHIP REMOVED, FLAG MOVED TO THE ADMIN SITE. BUILT,
   not merged, not deployed (user ask the same day; storefront scope answered "only the card
   chip").** Three modules on THIS branch (the goods-management and gateway-admin worktrees were
@@ -4920,3 +4942,37 @@ ot reindexed" — NOT a 500.
   real "Tests run" counts.
 - **History:** Wave 12 campaign scheduler SHIPPED (`69d0aeb9d`,
   merged to master, prod live 2026-07-30).
+
+### Worktree: `trovemo_social` — NEW 2026-11-29; no task assigned yet
+- **Purpose (user, 2026-11-29):** the home for work on social media platforms
+  for Trovemo content — composing, scheduling and publishing posts, connecting
+  channels, and the content that feeds them. Branch `fix/trovemo_social`.
+- **Task:** NONE YET. On start, ask the user what to build first; do not pick a
+  task from this file. Then write a plan and get approval before editing code
+  (the repo's locked process rule).
+- **Where the existing social code lives (read before proposing anything):**
+  - promotion-service: Postiz publishing (`infrastructure/acl/postiz/`,
+    `/srv/private/admin/promotion/postiz/**` — Wave-17 + Wave-20 CONTRACT
+    blocks above), the Wave-12 campaign scheduler
+    (`/srv/private/admin/promotion/campaign/from-category`,
+    `litemall_social_post`), `SocialDealAutoPoster`, `SocialCatalogAdapter`.
+  - gateway-admin: `adminModule/Postiz/` (publishing panel, product + DIY-page
+    source picker) and `adminModule/Social/`.
+  - gateway-api: footer social links via `/auth/site-config` (Wave 9.1; an
+    icon shows only when its env var is set).
+  - goods-management: `/meta-catalog.csv` feed (`doc/meta-catalog-feed.md`),
+    DIY pages (`litemall_page`) as publishable content.
+  - Background: `doc/social-email-marketing-plan-2026-07-16.pdf`.
+- **Standing facts:** prod Postiz = https://social.trovemo.com (Facebook page
+  connected; bare-key `Authorization`, no `Bearer`; Temporal must be up or
+  scheduled posts sit in QUEUE). Facebook page https://www.facebook.com/trovemo
+  is live; Instagram and TikTok pages did not exist as of 2026-07-25 — confirm
+  with the user. ⚠ The Meta Business account is RESTRICTED for automation —
+  never automate against it. Meta/TikTok API tokens absent ⇒ features degrade
+  honestly (typed "not configured", never a fake success).
+- **Rules:** this worktree overlaps modules owned by `promotion`,
+  `gateway-admin` and `gateway-api` — when a task needs their code, define the
+  contract here and say which worktree builds which half; do not edit a peer's
+  in-flight files. Check `flyway_schema_history` before claiming a migration
+  number. Never touch the production VPS; deploy is MAIN's.
+- **Acceptance:** set per task, once one is assigned.
