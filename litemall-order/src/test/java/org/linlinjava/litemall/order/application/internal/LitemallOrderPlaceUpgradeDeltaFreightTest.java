@@ -41,6 +41,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -142,6 +143,12 @@ class LitemallOrderPlaceUpgradeDeltaFreightTest {
         configs.put(SystemConfig.LITEMALL_EXPRESS_FREIGHT_VALUE, "8");
         SystemConfig.setConfigs(configs);
 
+        // The real rule on the mock: real freight is off there (field default), so the charge
+        // is flat + the stubbed upgrade delta — the numbers these tests have always pinned.
+        org.mockito.Mockito.lenient()
+                .when(cjFreightQuoteService.chargedFreight(any(), anyBoolean(), any(), anyList(), any()))
+                .thenCallRealMethod();
+
         LitemallAddressAggregate address = mock(LitemallAddressAggregate.class);
         when(address.getName()).thenReturn("Bob");
         when(address.getTel()).thenReturn("123");
@@ -206,6 +213,42 @@ class LitemallOrderPlaceUpgradeDeltaFreightTest {
 
         assertEquals(0, placed.getFreightPrice().getAmount().compareTo(new BigDecimal("3.20")));
         assertEquals(0, placed.getOrderPrice().getAmount().compareTo(new BigDecimal("103.20")));
+    }
+
+    @Test
+    void submit_chargesExactlyWhatTheSharedRuleAnswers_payingBasket() {
+        subtotal("50"); // flat 8
+        org.mockito.Mockito.lenient().doReturn(new CjFreightQuoteService.FreightCharge(new BigDecimal("8.00"),
+                        new BigDecimal("22.00"), new BigDecimal("0.00"), new BigDecimal("22.00"),
+                        new BigDecimal("22.00"), true))
+                .when(cjFreightQuoteService).chargedFreight(any(), anyBoolean(), any(), anyList(), any());
+
+        LitemallOrderAggregate placed = placedOrder(command(null));
+
+        // Same figure the preview test pins for the same answer: 22.00 on a 50 basket.
+        assertEquals(0, placed.getFreightPrice().getAmount().compareTo(new BigDecimal("22.00")));
+        assertEquals(0, placed.getOrderPrice().getAmount().compareTo(new BigDecimal("72.00")));
+        verify(cjFreightQuoteService).chargedFreight(
+                org.mockito.ArgumentMatchers.argThat(f -> f != null && f.compareTo(new BigDecimal("8")) == 0),
+                eq(false), eq("DE"),
+                eq(List.of(new CjFreightQuoteService.QuoteItem(PRODUCT, 1))),
+                org.mockito.ArgumentMatchers.isNull());
+    }
+
+    @Test
+    void submit_tellsTheSharedRuleWhenFreeShippingApplied() {
+        subtotal("100"); // ≥ 88 → FREE_MIN
+        org.mockito.Mockito.lenient().doReturn(new CjFreightQuoteService.FreightCharge(new BigDecimal("0.00"),
+                        new BigDecimal("70.00"), new BigDecimal("0.00"), new BigDecimal("62.00"),
+                        new BigDecimal("62.00"), true))
+                .when(cjFreightQuoteService).chargedFreight(any(), anyBoolean(), any(), anyList(), any());
+
+        LitemallOrderAggregate placed = placedOrder(command(null));
+
+        assertEquals(0, placed.getFreightPrice().getAmount().compareTo(new BigDecimal("62.00")));
+        verify(cjFreightQuoteService).chargedFreight(
+                org.mockito.ArgumentMatchers.argThat(f -> f != null && f.signum() == 0),
+                eq(true), any(), anyList(), any());
     }
 
     @Test

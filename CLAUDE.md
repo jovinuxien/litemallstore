@@ -1603,7 +1603,36 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — carrier label + local-carrier number wait DEPLOYED 2026-11-28 10:54 UTC (image `build-be61003a2`, rollback tag `pre-20261128`); `verify.sh` NOT yet run; order 11 auto-closed at 402 on 2026-11-26, its local-carrier mail still unproven
+### Worktree: `order` — landed cost step 1 (real CJ freight) BUILT 2026-11-29 on `fix/order`, switched OFF by default, NOT merged, NOT deployed; carrier label + number wait live since 2026-11-28 (image `build-be61003a2`), its `verify.sh` still NOT run
+- **Status 2026-11-29 — LANDED COST STEP 1 BUILT (user approved the plan the same day: larger-of
+  rule, free shipping capped at the flat fee, switch OFF first, storefront copy by handoff).** Not
+  merged, not deployed. No migration, no core/db change. Master merged in first.
+  `CjFreightQuoteService.chargedFreight` is the ONE rule for what a CJ basket pays for shipping,
+  called by the checkout preview, `POST /srv/order/freight-quote` and submit: paying basket = the
+  larger of the flat rule and CJ's default-courier price (post-fx); free-shipping basket = CJ's
+  price above the cap, never below 0; no CJ price (outage, no lane, unresolvable line) = the flat
+  rule; the courier upgrade delta is added on top in every case. Knobs (yml placeholders + prod
+  compose passthroughs): `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED` (default false = today's charge)
+  and `LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP` (blank = the flat fee, read from system settings at
+  call time). Every CJ submit logs `CJ freight for user N to CC: flat …, CJ default …, upgrade …,
+  charged … (real freight off; on would charge …)` — with the switch off that line is the prod
+  evidence to read before turning it on; a WARN replaces it when the switch is on and CJ gave no
+  price. Boot line `CJ real freight: ENABLED|DISABLED`. freight-quote `source` gains `CJ_REAL`
+  when CJ's price decided the figure (breakdown still shows the flat rule).
+  Suite **491 run / 0 failures** (+21: `CjFreightQuoteServiceChargedFreightTest` 18, preview 1,
+  submit 2). Dev boot alone on :18085 with CJ creds unset and both knobs set by env: Started
+  24.5 s, Flyway validated 66, boot line "ENABLED … free shipping covers up to 5.50" (env binding
+  proven), 0 ERRORs, health 200, freight-quote 401 unauthenticated; stopped. NOT proven: any
+  non-flat figure (dev has no CJ creds; first one is seen in the prod log line).
+  ⚠ Known limits: products CJ cannot deliver (supplier-shipped, no lane) still get the flat
+  charge and still fail at placement; if the 15-min quote cache expires between preview and
+  submit the order total can differ from the preview. ⚠ Test gotcha: re-stubbing a
+  `thenCallRealMethod` stub with `when(...)` runs the real method — use `doReturn(...).when(...)`.
+  RAISED for gateway-api (must be live BEFORE the switch is turned on):
+  `litemall-order/docs/handoff-gateway-api-real-freight.md` — `CJ_REAL` label, the "free over"
+  hint, and the delivery/FAQ copy that still says flat €6.93 / free from €76.21.
+  Next: user says merge → deploy bundle (order container only, switch off) → read a few days of
+  the log line → `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED=true` in `.env.prod` + recreate.
 - **Status 2026-11-28 10:54 UTC — DEPLOYED (user ran `ship.sh`); `verify.sh` NOT yet run.** Master
   `236d72894..6b9436732` pushed to `/opt/litemall.git`; preflight MemAvailable 5,122 MB, **disk
   6 G free** (deploy.sh aborts at 5 G — the next deploy on this host needs old `pre-*`/`build-*`

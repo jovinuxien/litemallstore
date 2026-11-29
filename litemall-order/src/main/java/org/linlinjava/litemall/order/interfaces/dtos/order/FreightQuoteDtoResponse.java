@@ -55,10 +55,28 @@ public class FreightQuoteDtoResponse {
     public static FreightQuoteDtoResponse fromQuote(FreightCalculationService.FreightQuote quote,
                                                     BigDecimal freeShippingThreshold,
                                                     CjInfo cj, String cjNote) {
+        return fromQuote(quote, null, freeShippingThreshold, cj, cjNote);
+    }
+
+    /** Source when CJ's real shipping price, not the flat rule, decided {@code freightPrice}. */
+    public static final String SOURCE_CJ_REAL = "CJ_REAL";
+
+    /**
+     * As {@link #fromQuote(FreightCalculationService.FreightQuote, BigDecimal, CjInfo, String)},
+     * for a CJ basket: {@code cjCharged} is what submit charges before any courier pick. When
+     * it differs from the flat rule's figure the source reads {@code CJ_REAL}; the breakdown
+     * still shows the flat rule it started from. Null = the flat rule's figure.
+     */
+    public static FreightQuoteDtoResponse fromQuote(FreightCalculationService.FreightQuote quote,
+                                                    BigDecimal cjCharged,
+                                                    BigDecimal freeShippingThreshold,
+                                                    CjInfo cj, String cjNote) {
+        boolean real = cjCharged != null && quote.getFreight() != null
+                && cjCharged.compareTo(quote.getFreight()) != 0;
         return new FreightQuoteDtoResponse(
-                quote.getFreight(),
+                real ? cjCharged : quote.getFreight(),
                 freeShippingThreshold,
-                quote.getSource(),
+                real ? SOURCE_CJ_REAL : quote.getSource(),
                 quote.getBreakdown().stream().map(BreakdownItem::from).collect(Collectors.toList()),
                 cj, cjNote);
     }
