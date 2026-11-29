@@ -103,6 +103,27 @@ Closes the limit stage A shipped with ("the search price filter takes euros").
   Read-only check against production: `/srv/search` honours cent bounds (`price=9.04,27.28` →
   789 hits, `price=9,28` → 808).
 
+## 4b. No currency selector (user decision 2026-11-29)
+
+The user asked for the currency choice to be removed from the header and footer while keeping
+the currency by country. As built:
+
+- `CurrencySwitcher` (component + spec) is deleted, with its two `common.json` strings
+  (`currency.label`, `currency.note`) in en/sv/da and its style rule. Every mention of the
+  selector in §3, §4 and §5 above describes the 2026-11-15 build, not today's storefront.
+- Resolution in `currency.ts` is now `?currency=` → the edge's country suggestion → EUR. The
+  `lm_cur` cookie is no longer read or written and is expired at boot, so a visitor who used the
+  selector on 2026-11-28/29 is not left pinned to a choice they can no longer change.
+- `?currency=` stays as an unadvertised link override (testing, support). It holds for that
+  page load only and stores nothing.
+- `setCurrency` is gone from production code; specs use the `__setCurrency` test seam.
+- A visitor abroad (a Swede travelling in Germany) reads euros and cannot change that. The
+  "Charged in euros" notes on product, cart and checkout are unchanged.
+- No edge, env or backend change: `/auth/currency` and `LITEMALL_CURRENCY_DISPLAY` are as before.
+
+Checks 2026-11-29: jest 71 suites / 567 tests, tsc 0, `i18n:check` 0, prod build clean; headless
+`docs/headless/display-currency/` 69/69 and `docs/headless/price-filter/` 26/26, 0 page errors.
+
 ## 5. Acceptance (as run 2026-11-15)
 
 - Java (gateway-api): **108 run / 0 failures** (+24: `EcbRatesTest` 4, `EcbRateServiceTest` 7, `CurrencyWiringTest` 2,

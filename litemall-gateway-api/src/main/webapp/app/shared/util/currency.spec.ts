@@ -8,7 +8,7 @@ import {
   currentRate,
   initCurrency,
   isConverted,
-  setCurrency,
+  __setCurrency,
   subscribeCurrency,
 } from './currency';
 
@@ -50,33 +50,38 @@ describe('display-currency store', () => {
     expect(currencySnapshot().asOf).toBe('2026-11-13');
   });
 
-  it('a euro-country visitor stays on EUR but may choose', () => {
+  it('a euro-country visitor stays on EUR', () => {
     __applyCurrencyAnswer({ ...ALL, country: 'DE', suggested: 'EUR' });
     expect(currentCurrency()).toBe('EUR');
     expect(currencySnapshot().enabled.length).toBe(5);
   });
 
-  it('precedence: ?currency= beats the cookie, the cookie beats the country', () => {
+  it('the old selector cookie is ignored: the country decides', () => {
     setCookie('DKK');
     __applyCurrencyAnswer(ALL);
-    expect(currentCurrency()).toBe('DKK');
+    expect(currentCurrency()).toBe('SEK');
+    setCookie('EUR');
+    __applyCurrencyAnswer(ALL);
+    expect(currentCurrency()).toBe('SEK');
+  });
 
+  it('a ?currency= link overrides the country and is never stored', () => {
     setQuery('?currency=gbp');
     __applyCurrencyAnswer(ALL);
     expect(currentCurrency()).toBe('GBP');
+    expect(document.cookie).not.toContain(CURRENCY_COOKIE);
+    setQuery('');
+    __applyCurrencyAnswer(ALL); // the next page load is back on the country
+    expect(currentCurrency()).toBe('SEK');
   });
 
-  it('an explicit EUR choice holds against a Swedish IP', () => {
-    setCookie('EUR');
-    __applyCurrencyAnswer(ALL);
-    expect(currentCurrency()).toBe('EUR');
-  });
-
-  it('ignores a preference for a currency that is not on offer', () => {
-    setCookie('NOK');
+  it('ignores a link override for a currency that is not on offer', () => {
     setQuery('?currency=XYZ');
     __applyCurrencyAnswer({ ...ALL, enabled: ['EUR', 'SEK'], rates: { SEK: 11 } });
     expect(currentCurrency()).toBe('SEK'); // falls through to the suggestion
+    setQuery('?currency=NOK');
+    __applyCurrencyAnswer({ ...ALL, enabled: ['EUR', 'SEK'], rates: { SEK: 11 } });
+    expect(currentCurrency()).toBe('SEK');
     __applyCurrencyAnswer({ ...ALL, suggested: 'NOK', enabled: ['EUR', 'SEK'], rates: { SEK: 11 } });
     expect(currentCurrency()).toBe('EUR'); // suggestion not on offer either
   });
@@ -97,29 +102,24 @@ describe('display-currency store', () => {
     }
   });
 
-  it('setCurrency remembers the choice in the cookie and notifies subscribers', () => {
+  it('the test seam switches currency, notifies subscribers and stores nothing', () => {
     __applyCurrencyAnswer(ALL);
     const seen: string[] = [];
     const off = subscribeCurrency(() => seen.push(currentCurrency()));
-    expect(setCurrency('GBP')).toBe('GBP');
-    expect(document.cookie).toContain(`${CURRENCY_COOKIE}=GBP`);
-    setCurrency('GBP'); // no change, no notification
+    expect(__setCurrency('GBP')).toBe('GBP');
+    __setCurrency('GBP'); // no change, no notification
     off();
     expect(seen).toEqual(['GBP']);
-    __applyCurrencyAnswer(ALL); // the next page load honours it
-    expect(currentCurrency()).toBe('GBP');
-  });
-
-  it('setCurrency refuses a currency that is not on offer', () => {
+    expect(document.cookie).not.toContain(CURRENCY_COOKIE);
     __applyCurrencyAnswer({ ...ALL, enabled: ['EUR', 'SEK'], rates: { SEK: 11 } });
-    expect(setCurrency('GBP')).toBe('EUR');
+    expect(__setCurrency('GBP')).toBe('EUR'); // not on offer
   });
 
   it('the render key moves with the currency and its rate, and is constant on EUR', () => {
     const off = currencyRenderKey();
     __applyCurrencyAnswer({ ...ALL, suggested: 'EUR' });
     expect(currencyRenderKey()).toBe(off); // rates arriving do not disturb a euro visitor
-    setCurrency('SEK');
+    __setCurrency('SEK');
     const sek = currencyRenderKey();
     expect(sek).not.toBe(off);
     __applyCurrencyAnswer({ ...ALL, rates: { ...ALL.rates, SEK: 11.2 } });
@@ -128,6 +128,14 @@ describe('display-currency store', () => {
 });
 
 describe('initCurrency (boot)', () => {
+  it('expires the cookie the removed selector wrote', async () => {
+    setCookie('GBP');
+    global.fetch = jest.fn(() => Promise.resolve(envelope(ALL))) as never;
+    await initCurrency();
+    expect(document.cookie).not.toContain(CURRENCY_COOKIE);
+    expect(currentCurrency()).toBe('SEK');
+  });
+
   it('applies the edge answer and keeps it for the next page load', async () => {
     global.fetch = jest.fn().mockResolvedValue(envelope(ALL)) as never;
     await initCurrency();

@@ -18,7 +18,7 @@ jest.mock('react-instantsearch', () => ({
   RangeInput: (p: unknown) => mockStock(p),
 }));
 
-import { __applyCurrencyAnswer, __resetCurrency, setCurrency } from 'app/shared/util/currency';
+import { __applyCurrencyAnswer, __resetCurrency, __setCurrency } from 'app/shared/util/currency';
 
 import PriceRangeInput, { boundToInput, forConnector, isMoneyRangeField, typedToEurRange } from './PriceRangeInput';
 
@@ -129,7 +129,7 @@ describe('PriceRangeInput with a converted display', () => {
   });
 
   it('pounds keep pennies', () => {
-    setCurrency('GBP');
+    __setCurrency('GBP');
     const { container } = render(<PriceRangeInput attribute="price" translations={TR} />);
     const { min, max, form } = inputs(container);
     expect(min.step).toBe('0.01');

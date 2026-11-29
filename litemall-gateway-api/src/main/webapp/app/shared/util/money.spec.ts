@@ -2,7 +2,7 @@ jest.mock('app/shared/config/siteConfig', () => ({ loadSiteConfig: jest.fn().moc
 
 import { __resetLocale, applyEnabledLanguages, setLocale } from 'app/i18n/locale';
 
-import { __applyCurrencyAnswer, __resetCurrency, setCurrency } from './currency';
+import { __applyCurrencyAnswer, __resetCurrency, __setCurrency } from './currency';
 import { chargedNote, CURRENCY, displayBoundToEur, displayStep, displayUnit, money, moneyCharged, moneyParts, moneyShort, toDisplayAmount } from './money';
 
 // ICU writes the group/currency spacer as U+00A0 or U+202F depending on version;
@@ -125,13 +125,13 @@ describe('display currency', () => {
     it('round-trips every whole krona and every penny back to the typed figure', () => {
       __applyCurrencyAnswer(ANSWER);
       for (const cur of ['SEK', 'DKK', 'NOK'] as const) {
-        setCurrency(cur);
+        __setCurrency(cur);
         for (let v = 1; v <= 2000; v += 7) {
           expect(toDisplayAmount(displayBoundToEur(v, 'min'))).toBe(v);
           expect(toDisplayAmount(displayBoundToEur(v, 'max'))).toBe(v);
         }
       }
-      setCurrency('GBP');
+      __setCurrency('GBP');
       expect(displayUnit()).toBe('£');
       for (let p = 50; p <= 30000; p += 37) {
         const v = p / 100;
@@ -159,15 +159,15 @@ describe('display currency', () => {
 
   it('rounds each krona currency to whole units at its own rate', () => {
     __applyCurrencyAnswer(ANSWER);
-    setCurrency('DKK');
+    __setCurrency('DKK');
     expect(plain(money(12.34))).toBe('92 kr'); // 92.107
-    setCurrency('NOK');
+    __setCurrency('NOK');
     expect(plain(money(12.34))).toBe('145 kr'); // 144.60
   });
 
   it('writes pounds with two decimals', () => {
     __applyCurrencyAnswer(ANSWER);
-    setCurrency('GBP');
+    __setCurrency('GBP');
     expect(money(12.34)).toBe('£10.84'); // 10.84069
     expect(money(1234.56)).toBe('£1,084.56');
     expect(moneyParts(12.34)).toEqual({ before: '£', int: '10', cents: '84', after: '' });
@@ -180,10 +180,10 @@ describe('display currency', () => {
     await applyEnabledLanguages(['sv', 'da']);
     await setLocale('sv');
     expect(plain(money(1234.56))).toBe('13 596 kr');
-    setCurrency('GBP');
+    __setCurrency('GBP');
     expect(plain(money(1234.56))).toBe('£1 084,56');
     await setLocale('da');
-    setCurrency('DKK');
+    __setCurrency('DKK');
     expect(plain(money(1234.56))).toBe('9.215 kr');
   });
 
@@ -206,7 +206,7 @@ describe('display currency', () => {
 
   it('is euros again, with no note, once the visitor picks EUR', () => {
     __applyCurrencyAnswer(ANSWER);
-    setCurrency('EUR');
+    __setCurrency('EUR');
     expect(money(12.34)).toBe('€12.34');
     expect(chargedNote(12.34)).toBeNull();
   });

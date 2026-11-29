@@ -24,6 +24,8 @@ const MARKETS = [
 // innerText with every whitespace run (incl. NBSP / narrow NBSP) folded to one space.
 const text = page => page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
 const waitText = async (page, needle, timeout = 8000) => { const t0 = Date.now(); for (;;) { const t = await text(page); if (t.includes(needle)) return t; if (Date.now() - t0 > timeout) return t; await sleep(150); } };
+// No selector in any form: neither the old markup nor a control labelled with a currency code.
+const noSelector = page => page.evaluate(() => !document.querySelector('.lm-cur, [class*="lm-cur--"]') && !Array.from(document.querySelectorAll('button, a.dropdown-item, .dropdown-toggle')).some(x => /^(EUR|SEK|DKK|NOK|GBP|Currency)$/.test(x.textContent.trim())));
 const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(document.querySelectorAll('button')).find(x => x.textContent.trim() === l); if (!b) return false; b.click(); return true; }, label);
 
 (async () => {
@@ -57,6 +59,7 @@ const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(d
       let t = await waitText(page, M.price);
       assert(`[${M.country}] product page price is ${M.price}`, t.includes(M.price), t.slice(0, 300));
       assert(`[${M.country}] product page says what is charged`, t.includes('Charged in euros: €20.00'));
+      assert(`[${M.country}] no currency selector in header or footer`, await noSelector(page));
 
       await go('/cart');
       t = await waitText(page, M.price);
@@ -69,7 +72,7 @@ const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(d
       assert(`[${M.country}] checkout goods + shipping in ${M.cur}`, t.includes(M.price) && t.includes(M.ship), t.slice(0, 400));
       assert(`[${M.country}] checkout estimate row "≈ ${M.total}"`, t.includes(`Total in ${M.cur} (estimate)`) && t.includes(`≈ ${M.total}`));
       assert(`[${M.country}] checkout bold total is the euro charge`, /You pay ?€26\.93/.test(t), t.slice(0, 400));
-      assert(`[${M.country}] no currency selector on checkout`, !(await page.evaluate(() => !!document.querySelector('.lm-cur'))));
+      assert(`[${M.country}] no currency selector on checkout`, await noSelector(page));
 
       await go('/order/1');
       t = await waitText(page, '€26.93');
@@ -84,35 +87,26 @@ const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(d
     let t = await waitText(page, '€20.00');
     assert('[DE] product page price is €20.00', t.includes('€20.00') && !/\d kr\b/.test(t));
     assert('[DE] no "charged in euros" note (it IS the charge)', !t.includes('Charged in euros'));
-    assert('[DE] selector is offered', await page.evaluate(() => !!document.querySelector('.lm-cur--footer')));
+    assert('[DE] no currency selector in header or footer', await noSelector(page));
     await go('/checkout');
     t = await waitText(page, '€26.93');
     assert('[DE] checkout has the plain total row, no estimate row', t.includes('€26.93') && !t.includes('(estimate)') && !t.includes('You pay'));
-
-    // the visitor picks kronor; it sticks across a reload
-    await go('/cart');
-    assert('[DE] click SEK in the footer selector', await clickButton(page, 'SEK'));
-    t = await waitText(page, '220 kr');
-    assert('[DE→SEK] cart re-renders in kronor without a reload', t.includes('220 kr') && t.includes('Charged in euros: €20.00'));
-    await go('/product/10000001');
-    t = await waitText(page, '220 kr');
-    assert('[DE→SEK] choice survives a page load (cookie beats country)', t.includes('220 kr'));
-    assert('[DE→SEK] cookie lm_cur=SEK', (await page.cookies()).some(c => c.name === 'lm_cur' && c.value === 'SEK'));
-    await go('/cart');
-    await clickButton(page, 'EUR');
-    t = await waitText(page, '€20.00');
-    assert('[DE→SEK→EUR] back to euros', t.includes('€20.00') && !t.includes('220 kr') && !t.includes('Charged in euros'));
   });
 
-  console.log('\n== Swedish visitor who chose EUR / link override');
+  console.log('\n== no remembered choice: the old selector cookie is ignored and removed');
   await run('SE+cookie', { currency: answer('SE', 'SEK') }, {}, async (page, go) => {
     await page.setCookie({ name: 'lm_cur', value: 'EUR', url: BASE });
     await go('/product/10000001');
-    const t = await waitText(page, '€20.00');
-    assert('[SE, cookie EUR] explicit choice beats the country', t.includes('€20.00') && !t.includes('220 kr'));
+    const t = await waitText(page, '220 kr');
+    assert('[SE, old cookie EUR] the country decides: 220 kr', t.includes('220 kr'), t.slice(0, 300));
+    assert('[SE, old cookie EUR] cookie lm_cur is gone', !(await page.cookies()).some(c => c.name === 'lm_cur'));
     await go('/product/10000001?currency=gbp');
     const g = await waitText(page, '£17.57');
-    assert('[SE, ?currency=gbp] the link beats the cookie', g.includes('£17.57'));
+    assert('[SE, ?currency=gbp] the link override still works', g.includes('£17.57'));
+    assert('[SE, ?currency=gbp] and stores nothing', !(await page.cookies()).some(c => c.name === 'lm_cur'));
+    await go('/product/10000001');
+    const back = await waitText(page, '220 kr');
+    assert('[SE] next page load without the link is back on kronor', back.includes('220 kr') && !back.includes('£17.57'));
   });
 
   console.log('\n== site language decides the separators');
@@ -133,7 +127,7 @@ const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(d
       await go('/product/10000001');
       const t = await waitText(page, '€20.00');
       assert(`[${tag}] Swedish visitor sees €20.00`, t.includes('€20.00') && !/\d kr\b/.test(t) && !t.includes('Charged in euros'));
-      assert(`[${tag}] no selector`, !(await page.evaluate(() => !!document.querySelector('.lm-cur'))));
+      assert(`[${tag}] no selector`, await noSelector(page));
     });
   }
 
@@ -142,8 +136,7 @@ const clickButton = (page, label) => page.evaluate(l => { const b = Array.from(d
     await go('/cart');
     const t = await waitText(page, '€20.00');
     assert('[DK, SEK only] Danish visitor stays on euros', t.includes('€20.00') && !/\d kr\b/.test(t));
-    const offered = await page.evaluate(() => Array.from(document.querySelectorAll('.lm-cur--footer button')).map(b => b.textContent.trim()));
-    assert('[DK, SEK only] selector offers exactly EUR + SEK', offered.join(',') === 'EUR,SEK', offered.join(','));
+    assert('[DK, SEK only] no selector', await noSelector(page));
   });
 
   await browser.close();

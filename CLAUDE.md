@@ -3077,6 +3077,15 @@
   `c5fdae86f`; live feed validated).
 
 ### Worktree: `gateway-api` — search price filter in the display currency DEPLOYED to trovemo.com 2026-11-29 19:24 UTC (master `9e75d72d1`, image `build-9e75d72d1`, rollback tag `pre-20261129`); display currency stage A live since 2026-11-28 (off again = `deactivate.sh` in `/root/deploy-20261128-gwapi-currency`); stage B (charge local currency) not started; no active assignment
+- **Status 2026-11-29 (later) — CURRENCY SELECTOR REMOVED: BUILT on `fix/gateway-api`, NOT merged,
+  NOT deployed (user ask the same day: no currency choice in header or footer, keep the currency
+  by country).** Storefront only. `CurrencySwitcher` deleted; `currency.ts` resolves `?currency=`
+  → country → EUR; the `lm_cur` cookie is no longer read or written and is expired at boot;
+  `?currency=` stays as an unadvertised per-page-load link override; specs use `__setCurrency`.
+  Record: `litemall-gateway-api/docs/spec-display-currency.md` §4b. jest 71 suites / 567 tests,
+  tsc 0, `i18n:check` 0, prod build clean; headless display-currency 69/69 and price-filter
+  26/26, 0 page errors. Deploy = gateway-api container only, workstation-built jar, on the
+  user's word.
 - **Status 2026-11-29 19:24 UTC — PRICE FILTER MERGED + DEPLOYED (user: "go ahead with merge and
   deployement"; run from the session).** Master merged into the branch first (3 peer commits,
   admin + order only), ref moved with `git push . fix/gateway-api:master` → `9e75d72d1`, pushed to
