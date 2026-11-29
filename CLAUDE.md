@@ -4173,7 +4173,19 @@
 - **Task — Wave 9.1: storefront trust surfaces (social links, help center,
   customer-service FAQ).** (Merged + deployed 2026-07-25, `3989e2053`.)
 
-### Worktree: `gateway-admin` — order tracking panel MERGED 2026-11-29 (code `37b4820af`), deploy bundle `~/litemall-deploys/gwadmin-tracking-panel` PREPARED, NOT SHIPPED; season panels + order delete + Deliverability live since 2026-11-23; no further assignment
+### Worktree: `gateway-admin` — order tracking panel DEPLOYED to trovemo.com 2026-11-29 22:41 UTC (image `build-37b4820af`, rollback tag `pre-20261129`); `verify.sh` NOT yet run; no shipped CJ order viewed in the panel yet; no further assignment
+- **Status 2026-11-29 22:41 UTC — DEPLOYED (user ran `ship.sh`).** Preflight MemAvailable
+  5,413 MB, disk 37 G free; previous image `241e31eb…` (2026-11-23) tagged
+  `litemall/gateway-admin:pre-20261129`; COPY-only wrap `bcb116a7…`, image jar == shipped jar;
+  ONLY the gateway-admin container recreated: healthy in 15 s, Started 6.2 s. Checked from the
+  workstation through the public edge: `admin.trovemo.com/` serves `main.141d9129.js`, which
+  carries "CJ channel: " / "Local carrier: " / "Track parcel" / "not reported yet" (and
+  "Deliverability", so the earlier panels are still in); deep link `/admin/mall/order/11` 200;
+  `/srv/private/admin/order/11/tracking` 401 (routed + auth-gated). NOT run: `verify.sh`
+  (`ssh -o ServerAliveInterval=10 root@178.105.153.255 'bash /root/deploy-20261129-gwadmin/verify.sh'`,
+  user-side). NOT seen: the panel with a signed-in admin on a shipped CJ order (order 11 is the
+  natural one). Rollback: `bash /root/deploy-20261129-gwadmin/rollback.sh`. GitHub push of
+  master + `fix/gateway-admin` is still user-side.
 - **Status 2026-11-29 — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "go ahead"; prod ssh
   and the GitHub push were both refused in-session, the user runs them).** Master moved with
   `git push . fix/gateway-admin:master` (fast-forward). Jar built on the workstation from a clean
