@@ -354,6 +354,16 @@ litemall:
     trending-top: ${LITEMALL_SEARCHSTATS_TRENDING_TOP:8}
     trending-window-days: ${LITEMALL_SEARCHSTATS_TRENDING_WINDOW_DAYS:7}
     trending-min-searches: ${LITEMALL_SEARCHSTATS_TRENDING_MIN_SEARCHES:3}
+    # Hot keywords must return a real result page on our own index: a non-relaxed match with at
+    # least this many products. Thin hot rows of ANY origin are un-hotted (reported in the summary).
+    min-results: ${LITEMALL_SEARCHSTATS_MIN_RESULTS:12}
+    # Catalogue-derived hot keywords (category names + recurring title terms) — the supply that
+    # does not depend on search traffic. Rows are written in sort_order band 1000.
+    catalog-enabled: ${LITEMALL_SEARCHSTATS_CATALOG_ENABLED:true}
+    catalog-top: ${LITEMALL_SEARCHSTATS_CATALOG_TOP:8}
+    catalog-min-title-frequency: ${LITEMALL_SEARCHSTATS_CATALOG_MIN_TITLE_FREQUENCY:15}
+    catalog-candidate-scan-limit: ${LITEMALL_SEARCHSTATS_CATALOG_CANDIDATE_SCAN_LIMIT:150}
+    catalog-stop-words: ${LITEMALL_SEARCHSTATS_CATALOG_STOP_WORDS:}
   # Storefront "about" metadata served anonymously at /srv/home/about (wx-api /home/about parity).
   # Config-driven (no litemall_system dependency); override per-env via config-server.
   mall:

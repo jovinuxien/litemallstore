@@ -7,6 +7,7 @@ import org.linlinjava.litemall.db.service.LitemallSearchHistoryService;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,18 +33,47 @@ public class SearchKeywordService {
         this.searchHistoryService = searchHistoryService;
     }
 
-    /** {defaultKeyword, hotKeywordList, historyKeywordList} — history empty when anonymous. */
+    /**
+     * {defaultKeyword, hotKeywordList, historyKeywordList} — history empty when anonymous.
+     *
+     * <p>The hot list is served in trust order ({@code sort_order} asc: admin 100, demand 999,
+     * catalogue 1000), so a client that shows only the first few takes curation first. The
+     * default keyword is the {@code is_default} row while that row is still served as hot;
+     * once the refresh has un-hotted it (it no longer returns a real result page) the first
+     * served hot keyword takes its place. With no hot rows at all the {@code is_default} row
+     * is still returned, so the field is never null while the table has one.
+     */
     public Map<String, Object> index(Integer userId) {
-        LitemallKeyword defaultKeyword = keywordService.queryDefault();
-        List<LitemallKeyword> hotKeywordList = keywordService.queryHots();
+        LitemallKeyword markedDefault = keywordService.queryDefault();
+        List<LitemallKeyword> queried = keywordService.queryHots();
+        List<LitemallKeyword> hotKeywordList = new ArrayList<>(queried == null ? List.of() : queried);
+        hotKeywordList.sort(SERVED_ORDER);
         List<LitemallSearchHistory> historyList =
                 userId != null ? searchHistoryService.queryByUid(userId) : new ArrayList<>(0);
 
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("defaultKeyword", defaultKeyword);
+        data.put("defaultKeyword", defaultOf(markedDefault, hotKeywordList));
         data.put("historyKeywordList", historyList);
         data.put("hotKeywordList", hotKeywordList);
         return data;
+    }
+
+    private static final Comparator<LitemallKeyword> SERVED_ORDER =
+            Comparator.comparing((LitemallKeyword k) -> k.getSortOrder() == null ? Integer.MAX_VALUE : k.getSortOrder())
+                    .thenComparing(k -> k.getId() == null ? Integer.MAX_VALUE : k.getId());
+
+    private static LitemallKeyword defaultOf(LitemallKeyword markedDefault, List<LitemallKeyword> served) {
+        if (served.isEmpty()) {
+            return markedDefault;
+        }
+        if (markedDefault != null && markedDefault.getId() != null) {
+            for (LitemallKeyword hot : served) {
+                if (markedDefault.getId().equals(hot.getId())) {
+                    return markedDefault;
+                }
+            }
+        }
+        return served.get(0);
     }
 
     /** Keyword autocomplete: the matching keyword phrases for a prefix. */

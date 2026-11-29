@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
  * Wave-22 search demand analytics knobs ({@code litemall.search-stats.*}). The nightly
  * rollup aggregates {@code litemall_search_history} and the Phase-0 behavioral log into
  * {@code litemall_search_stat_daily}, then the trending refresh derives hot keywords from
- * real demand (additive over the curated {@code litemall_keyword} set — admin rows are
- * never deleted or unhotted). Cron default 04:45 — after the 04:30 promo scorer, before
+ * real demand and from the catalogue itself (additive over the curated
+ * {@code litemall_keyword} set — nothing is deleted; a hot row that stops returning a real
+ * result page is un-hotted and reported). Cron default 04:45 — after the 04:30 promo scorer, before
  * the 05:00 auto-deal tick.
  */
 @Component
@@ -36,4 +37,29 @@ public class LitemallSearchStatsProperties {
 
     /** A query needs at least this many in-window searches to become a hot keyword. */
     private int trendingMinSearches = 3;
+
+    /**
+     * Catalogue-derived hot keywords (category names + recurring title terms). They supply the
+     * "Trending" chips while search traffic is too thin for the demand pass to fire. False
+     * leaves existing catalogue rows as they are and proposes no new ones.
+     */
+    private boolean catalogEnabled = true;
+
+    /** How many catalogue-derived keywords the refresh keeps hot. */
+    private int catalogTop = 8;
+
+    /** A title word / word pair must appear in at least this many on-sale titles to be a candidate. */
+    private int catalogMinTitleFrequency = 15;
+
+    /** Upper bound on title terms run against the index per refresh (one search each). */
+    private int catalogCandidateScanLimit = 150;
+
+    /** Extra stop words for the title scan (comma-separated), on top of the built-in list. */
+    private String catalogStopWords = "";
+
+    /**
+     * A hot keyword must return at least this many products from a non-relaxed match on our
+     * own index. Applies to every origin: demand, catalogue and — as a reported un-hot — admin.
+     */
+    private int minResults = 12;
 }

@@ -1,8 +1,8 @@
 # Spec — dynamic hot keywords (replacing the 2018 seed)
 
-**Status:** DESIGN ONLY. Nothing in this document is built. Commissioned 2026-08-24, written
-2026-08-26 alongside the brand-facet leak fix. Scope decision at commission: *spec only* — so
-this is the contract a later session codes to, not a description of shipped behaviour.
+**Status:** Parts A and C BUILT 2026-11-30 (as-built record:
+`plan-hot-keywords-2026-09-23.md`, last section). Part B (external trends) is NOT built — it
+needs a paid key. Where this document and the as-built record differ, the record is right.
 
 ## The problem, measured
 

@@ -399,8 +399,10 @@ public class AdminInsightController {
     }
 
     /**
-     * Recompute the demand-derived hot keywords now (the same refresh the nightly run performs
-     * after its rollup). Curated admin keywords are never deleted or unhotted.
+     * Recompute the hot keywords now (the same refresh the nightly run performs after its
+     * rollup): demand-derived and catalogue-derived rows, then a fit guard over every hot row.
+     * Nothing is ever deleted; a hot keyword of any origin that no longer returns a real
+     * result page is un-hotted and listed under {@code unhottedThin} with its numbers.
      */
     @PostMapping("/search-stats/trending/refresh")
     public Object searchStatsTrendingRefresh() {

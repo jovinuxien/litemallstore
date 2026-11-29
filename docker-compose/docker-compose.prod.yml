@@ -782,8 +782,26 @@ services:
       # errors — a container recreate, no rebuild. 0 disables enrichment.
       # Enrichment aborts itself on quota exhaustion or 5 consecutive failures.
       LITEMALL_CJ_ENRICH_BATCH_SIZE: ${LITEMALL_CJ_ENRICH_BATCH_SIZE:-200}
+      # Search demand stats + hot keywords (nightly 04:45). Wave 22 called these knobs
+      # "env-backed" but never passed them through, so .env.prod could not reach them.
+      # ENABLED=false stops the rollup AND the hot-keyword refresh; CATALOG_ENABLED=false
+      # stops only the catalogue-derived keywords. Recreate only, no rebuild.
+      LITEMALL_SEARCHSTATS_ENABLED: ${LITEMALL_SEARCHSTATS_ENABLED:-true}
+      LITEMALL_SEARCHSTATS_ROLLUP_DAYS: ${LITEMALL_SEARCHSTATS_ROLLUP_DAYS:-2}
+      LITEMALL_SEARCHSTATS_TRENDING_TOP: ${LITEMALL_SEARCHSTATS_TRENDING_TOP:-8}
+      LITEMALL_SEARCHSTATS_TRENDING_WINDOW_DAYS: ${LITEMALL_SEARCHSTATS_TRENDING_WINDOW_DAYS:-7}
+      LITEMALL_SEARCHSTATS_TRENDING_MIN_SEARCHES: ${LITEMALL_SEARCHSTATS_TRENDING_MIN_SEARCHES:-3}
+      LITEMALL_SEARCHSTATS_MIN_RESULTS: ${LITEMALL_SEARCHSTATS_MIN_RESULTS:-12}
+      LITEMALL_SEARCHSTATS_CATALOG_ENABLED: ${LITEMALL_SEARCHSTATS_CATALOG_ENABLED:-true}
+      LITEMALL_SEARCHSTATS_CATALOG_TOP: ${LITEMALL_SEARCHSTATS_CATALOG_TOP:-8}
+      LITEMALL_SEARCHSTATS_CATALOG_MIN_TITLE_FREQUENCY: ${LITEMALL_SEARCHSTATS_CATALOG_MIN_TITLE_FREQUENCY:-15}
+      LITEMALL_SEARCHSTATS_CATALOG_CANDIDATE_SCAN_LIMIT: ${LITEMALL_SEARCHSTATS_CATALOG_CANDIDATE_SCAN_LIMIT:-150}
+      LITEMALL_SEARCHSTATS_CATALOG_STOP_WORDS: ${LITEMALL_SEARCHSTATS_CATALOG_STOP_WORDS:-}
     healthcheck: {<<: *litemall-healthcheck, test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health"]}
-    mem_limit: 1536m
+    # 2048m since 2026-11-30 (was 1536m, a Wave-7 value). On 2026-11-05 the container sat at
+    # 98.7% idle and hit the cgroup ceiling 34 times during one nightly run; it is JVM heap
+    # (MaxRAMPercentage=75), not the log tmpfs. Takes effect on recreate.
+    mem_limit: 2048m
 
   promotion-service:
     <<: *litemall-common
