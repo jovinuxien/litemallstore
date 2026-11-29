@@ -4173,7 +4173,26 @@
 - **Task — Wave 9.1: storefront trust surfaces (social links, help center,
   customer-service FAQ).** (Merged + deployed 2026-07-25, `3989e2053`.)
 
-### Worktree: `gateway-admin` — season panels + admin order delete + Goods > Deliverability DEPLOYED 2026-11-23 02:06 UTC (image `build-a071c75ce`, bundle `main.b9fdb498.js`, rollback tag `pre-20261123`); the 2026-11-22 `gwadmin-season-order-delete` bundle is SUPERSEDED, never ship it; no active assignment
+### Worktree: `gateway-admin` — order tracking panel brought up to the order contract BUILT 2026-11-29 on `fix/gateway-admin` (not merged, not deployed); season panels + order delete + Deliverability live since 2026-11-23; no further assignment
+- **Status 2026-11-29 — ADMIN ORDER TRACKING PANEL: BUILT, not merged, not deployed (user-approved
+  plan the same day; the block had no open Task).** SPA only: no backend, no migration, no env.
+  The order service's tracking payload changed on 2026-11-22 / 2026-11-28
+  (`litemall-order/docs/handoff-gateway-admin-cj-tracking.md` + addendum) and the admin page had
+  not followed: a CJ order showed `equick_Standard` as its carrier and the last-mile carrier
+  appeared nowhere. Now `toTracking` (exported) maps `carrierLabel`, `status` (the `NOT_SHIPPED`
+  sentinel dropped), `origin`/`destination`, `deliveryDay`, `lastMileCarrier`, `lastTrackNumber`,
+  the last-mile phone/email and `trackingUrl` (kept only when http/https); the panel moved to its
+  own file `Order/TrackingPanel.tsx` and shows `carrierLabel` as the carrier, the raw CJ channel
+  as a muted "CJ channel" line, a "Local carrier" row (number "not reported yet" while CJ has
+  named the carrier only), and a "Track parcel" link. Every new field is optional, so an older
+  order service renders as before. jest **21 suites / 232 tests** (was 20/220), tsc 0 errors in
+  `app/`, prod build clean. Headless run of the BUILT bundle against a stub edge
+  (`litemall-gateway-admin/docs/headless/order-tracking-panel/`, `node stub.js <static> 4321` then
+  `NODE_PATH=<workspace node_modules> node run.js`): **19/19, 0 page errors** over five cases
+  (label only, named local carrier, not shipped, endpoint failing, pre-2026-11 payload). NOT
+  proven against a live order service or real CJ data. Not changed: the order page's Shipping
+  card still prints the order row's raw `shipChannel`; there is still no admin timeline view, so
+  the `local_carrier_seen` hop has no render site. Deploy = gateway-admin container only.
 - **Status 2026-11-22 — DEPLOY BUNDLES PREPARED, NOT SHIPPED (user runs them).** Jars built on the
   workstation from master `b55dcd921` in the repo Dockerfile's builder stage (BUILD SUCCESS, SPA
   assertion OK). `~/litemall-deploys/order-admin-delete/` (jar sha256 `d3fcb1bc…`,
