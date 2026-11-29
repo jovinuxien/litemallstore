@@ -36,9 +36,24 @@ export interface ITracking {
   /** false when the endpoint itself is missing/erroring (vs a clean "not shipped"). */
   available: boolean;
   shipped: boolean;
+  /** Raw carrier. For a CJ order this is CJ's internal channel ("equick_Standard"). */
   carrier?: string;
+  /** The carrier name to SHOW (2026-11-28): last-mile carrier, or "International tracked shipping". */
+  carrierLabel?: string;
   trackNumber?: string;
   cjOrderStatus?: string;
+  /** Carrier-side status ("In transit"); the NOT_SHIPPED sentinel is dropped. */
+  status?: string;
+  origin?: string;
+  destination?: string;
+  /** Estimated delivery window in days, as CJ reports it ("7-15"). */
+  deliveryDay?: string;
+  lastMileCarrier?: string;
+  lastTrackNumber?: string;
+  lastMileCarrierPhone?: string;
+  lastMileCarrierEmail?: string;
+  /** External follow-the-parcel page; kept only when it is an http(s) URL. */
+  trackingUrl?: string;
   /** Wave-4 nullable info line, e.g. "tracking provider disabled". */
   note?: string;
   events: ITrackingEvent[];
@@ -105,7 +120,12 @@ const num = (v: unknown): number | undefined => {
   return Number.isFinite(n) ? n : undefined;
 };
 
-const toTracking = (r: MaybeEnvelope): ITracking => {
+const httpUrl = (v: unknown): string | undefined => {
+  const s = str(v);
+  return s && /^https?:\/\//i.test(s) ? s : undefined;
+};
+
+export const toTracking = (r: MaybeEnvelope): ITracking => {
   const p = payloadOf(r);
   if (!p) return { available: false, shipped: false, events: [] };
   const rawEvents = (p.events ?? p.trackInfo ?? p.trackingEvents ?? []) as Array<Record<string, unknown>>;
@@ -123,8 +143,18 @@ const toTracking = (r: MaybeEnvelope): ITracking => {
     available: true,
     shipped: typeof shippedFlag === 'boolean' ? shippedFlag : Boolean(trackNumber || events.length),
     carrier: str(p.carrier) ?? str(p.logisticName),
+    carrierLabel: str(p.carrierLabel),
     trackNumber,
     cjOrderStatus: str(p.cjOrderStatus) ?? str(p.orderStatus),
+    status: str(p.status) === 'NOT_SHIPPED' ? undefined : str(p.status),
+    origin: str(p.origin),
+    destination: str(p.destination),
+    deliveryDay: str(p.deliveryDay),
+    lastMileCarrier: str(p.lastMileCarrier),
+    lastTrackNumber: str(p.lastTrackNumber),
+    lastMileCarrierPhone: str(p.lastMileCarrierPhone),
+    lastMileCarrierEmail: str(p.lastMileCarrierEmail),
+    trackingUrl: httpUrl(p.trackingUrl),
     note: str(p.note),
     events,
   };

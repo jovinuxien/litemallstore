@@ -107,10 +107,20 @@ public class LitemallOrderRestController {
 
         FreightQuoteDtoResponse.CjInfo cjInfo = null;
         String cjNote = null;
+        java.math.BigDecimal cjCharged = null;
         if (cjRequested) {
             List<CjFreightQuoteService.QuoteItem> quoteItems = request.getCjItems().stream()
                     .map(i -> new CjFreightQuoteService.QuoteItem(i.getProductId(), i.getQuantity()))
                     .collect(Collectors.toList());
+            // Landed cost step 1: the base figure submit charges before any courier pick —
+            // the same chargedFreight implementation, so this quote and the order row agree.
+            var charge = cjFreightQuoteService.chargedFreight(freightQuote.getFreight(),
+                    org.linlinjava.litemall.order.application.internal.FreightCalculationService.SOURCE_FREE_MIN
+                            .equals(freightQuote.getSource()),
+                    request.getCountryCode(), quoteItems, null);
+            if (charge != null) {
+                cjCharged = charge.charged();
+            }
             // One cached freightCalculate call: the full offer list feeds the delivery-option
             // chooser; the headline stays the line placement would pick by default.
             List<CjLogisticsOption> options = cjFreightQuoteService.options(request.getCountryCode(), quoteItems);
@@ -129,7 +139,7 @@ public class LitemallOrderRestController {
             }
         }
         return ApiResponse.ok(FreightQuoteDtoResponse.fromQuote(
-                freightQuote, SystemConfig.getFreightLimit(), cjInfo, cjNote));
+                freightQuote, cjCharged, SystemConfig.getFreightLimit(), cjInfo, cjNote));
     }
 
     /**

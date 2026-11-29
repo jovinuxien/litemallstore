@@ -2,13 +2,11 @@ import { cjPlacementState, orderDeleteTier, orderStatusInfo, parkedLabel } from 
 import { useReadOrderQuery } from 'app/shared/reducers/private/services/adminCatalogApi';
 import {
   ICjApprovalStamp,
-  ITracking,
   orderOpMessage,
   toApprovalStamp,
   useApproveCjPlacementMutation,
   useRequeueCjPlacementMutation,
   useGetFulfillmentConfigQuery,
-  useGetTrackingQuery,
   useMarkOrderPaidMutation,
   usePrintReceiptMutation,
 } from 'app/shared/reducers/private/services/adminOrderCjApi';
@@ -16,6 +14,7 @@ import { money } from 'app/shared/util/money';
 import { fromServerDateTime } from 'app/shared/util/server-datetime';
 import { Tag } from 'app/views/adminViews/adminModule/_shared/crudUi';
 import DeleteOrderConfirm from 'app/views/adminViews/adminModule/Order/DeleteOrderConfirm';
+import TrackingPanel from 'app/views/adminViews/adminModule/Order/TrackingPanel';
 import * as React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
@@ -26,93 +25,6 @@ import { useNavigate, useParams } from 'react-router-dom';
 // receipt printing. Fetched per id from order-service
 // (/srv/private/admin/order/detail) as an authenticated admin.
 
-
-const UNAVAILABLE: ITracking = { available: false, shipped: false, events: [] };
-
-// Logistics / tracking card, rendered for CJ orders AND any order the DTO
-// marks as shipped (shipSn present). Degrades in layers: endpoint erroring →
-// fall back to the order's own shipChannel/shipSn if shipped, else a muted
-// note; live but not shipped → clean empty state; a Wave-4 `note`
-// ("tracking provider disabled" / "tracking temporarily unavailable") → muted
-// info line, never an error; shipped → carrier + tracking number + events.
-const TrackingPanel: React.FC<{ orderId: string; shipChannel?: string; shipSn?: string }> = ({ orderId, shipChannel, shipSn }) => {
-  const { data, isLoading, isError } = useGetTrackingQuery(orderId);
-  const tracking = isError ? UNAVAILABLE : data;
-
-  // Note text arrives machine-ish ("tracking provider disabled") — sentence-case it.
-  const noteText = tracking?.note ? tracking.note.charAt(0).toUpperCase() + tracking.note.slice(1) : undefined;
-
-  return (
-    <div className='box-card mt-3'>
-      <h6>Logistics / Tracking</h6>
-      {isLoading ? (
-        <span className='spinner-border spinner-border-sm text-primary' role='status' />
-      ) : !tracking || !tracking.available ? (
-        shipSn ? (
-          <div className='small'>
-            {shipChannel && (
-              <span className='me-3'>
-                Carrier: <strong>{shipChannel}</strong>
-              </span>
-            )}
-            <span className='me-3'>
-              Tracking #: <strong>{shipSn}</strong>
-            </span>
-            <div className='text-muted mt-1'>Live tracking is temporarily unavailable.</div>
-          </div>
-        ) : (
-          <div className='text-muted small'>Tracking is temporarily unavailable.</div>
-        )
-      ) : !tracking.shipped && tracking.events.length === 0 && !tracking.trackNumber ? (
-        <>
-          {noteText && <div className='text-muted small mb-1'>{noteText}</div>}
-          <div className='text-muted'>Not shipped yet — no tracking events.</div>
-        </>
-      ) : (
-        <>
-          <div className='small mb-2'>
-            {tracking.carrier && (
-              <span className='me-3'>
-                Carrier: <strong>{tracking.carrier}</strong>
-              </span>
-            )}
-            {tracking.trackNumber && (
-              <span className='me-3'>
-                Tracking #: <strong>{tracking.trackNumber}</strong>
-              </span>
-            )}
-            {tracking.cjOrderStatus && <Tag tag='primary'>{tracking.cjOrderStatus}</Tag>}
-          </div>
-          {noteText && <div className='text-muted small mb-2'>{noteText}</div>}
-          {tracking.events.length === 0 ? (
-            !noteText && <div className='text-muted small'>No tracking events reported yet.</div>
-          ) : (
-            <table className='el-table'>
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Status</th>
-                  <th>Detail</th>
-                  <th>Location</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tracking.events.map((ev, i) => (
-                  <tr key={i}>
-                    <td className='text-muted small'>{ev.time ?? '—'}</td>
-                    <td>{ev.status ?? '—'}</td>
-                    <td>{ev.description ?? '—'}</td>
-                    <td className='text-muted small'>{ev.location ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
 
 const OrderDetail: React.FC = () => {
   const navigate = useNavigate();
