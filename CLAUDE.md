@@ -2275,7 +2275,52 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — deliverability report (V65) DEPLOYED to trovemo.com 2026-11-23 (goods 01:59 UTC image `build-a071c75ce`, gateway-admin 02:06 UTC same tag; rollback tags `pre-20261123`; prod schema V65); no classified row seen yet
+### Worktree: `goods-management` — hot keywords from the catalogue BUILT + MERGED 2026-11-30 (master `7fe837d15`, code `e38bf44ca`); deploy bundle `~/litemall-deploys/goods-hot-keywords` prepared, NOT shipped; prod still runs the 2026-11-23 image `build-a071c75ce` (deliverability, V65)
+- **Status 2026-11-30 — HOT KEYWORDS: BUILT, MERGED, DEPLOY PREPARED, NOT SHIPPED.** Plan + as-built
+  record: `litemall-goods-management/docs/plan-hot-keywords-2026-09-23.md` (approved by the user
+  2026-11-29, all decisions as recommended). The storefront's only "Trending" chip and its search
+  placeholder are still the 2018 seed "Gift Pack Early Access" (35 relaxed hits, re-measured
+  2026-11-29). No migration, no litemall-db change, no index field, no reindex.
+  1. `CatalogKeywordCandidateSource`: candidates from populated category names and from words /
+     word pairs recurring in on-sale titles, each with the on-sale count behind it.
+  2. `KeywordFitChecker`: served only if the search is NOT relaxed and returns ≥ `min-results`
+     (12); a search failure is UNKNOWN and changes nothing; an unreachable or EMPTY index makes
+     the whole refresh a no-op (`indexAvailable:false`).
+  3. `KeywordQualityFilter`: automatic candidates must be short plain phrases with no company
+     suffix (the supplier legal name that became a chip on 2026-10-05 is the test case).
+  4. `SearchTrendingService.refresh()`: demand rows (band 999) go through the same checks;
+     catalogue rows land in band `1000` and decay only within it; then EVERY hot row of any
+     origin, admin included, is fit-checked and un-hotted when thin, reported under
+     `unhottedThin` + a WARN line. Nothing is deleted.
+  5. `SearchKeywordService.index()`: hot list served admin → demand → catalogue; default = the
+     `is_default` row while it is hot, else the first served row, else the `is_default` row.
+  6. Knobs `litemall.search-stats.{min-results, catalog-enabled, catalog-top,
+     catalog-min-title-frequency, catalog-candidate-scan-limit, catalog-stop-words}` with yml
+     placeholders; prod compose now passes ALL eleven `LITEMALL_SEARCHSTATS_*` (the five Wave-22
+     ones never had a passthrough). **Rider: prod compose `mem_limit` 1536m → 2048m** for
+     goods-management (closes the 2026-11-05 open item at the next recreate).
+  ⚠ **The index's hit count is NOT a supply measure**: a read-only rehearsal against prod (titles
+  from the public feed, 150 candidates against `/srv/search`) found "garden bed" at 2,039 hits vs
+  102 titles, and every candidate "fit". Ranking is therefore by counts taken in MySQL (category
+  on-sale count / titles containing the term), phrases before bare words, one chip per shared
+  word, category names at most half the chips. Rehearsed top 8 (title terms only): living room,
+  christmas tree, wall art, storage cabinet, led lights, motion sensor, remote control, throw
+  pillow. ⚠ `Set.of(...)` with a duplicate element throws at class init — the stop-word list.
+  Tests: module suite **697 run / 0 failures / 8 skipped** (was 656). Dev: local OCS ports
+  (8534/8535/8536/9200) were held by ANOTHER project's containers, so the refresh was NOT run
+  against a litemall index; proven live on the jar alone on :8082 (CJ creds unset, search URLs
+  on a dead port): Started 30 s, Flyway validated, refresh 401, and the default rule on real
+  rows (seed un-hotted + rows 5, 2 hot ⇒ order `[5, 2]`, default "Sunglasses"; restored).
+  **Deploy = goods-management container only**: `bash ~/litemall-deploys/goods-hot-keywords/ship.sh`
+  (jar sha `0dd2061a…`, VPS dir `/root/deploy-20261130-goods`, rollback tag `pre-20261130`; refuses
+  02–05 UTC), then `verify.sh`; hot keywords change at the 04:45 UTC nightly or on admin >
+  Search analytics > "Refresh trending"; then `verify.sh keywords` (every served keyword must
+  show `relaxed=False`, total ≥ 12). First full proof = that prod refresh: row 6 under
+  `unhottedThin`, ~8 rows in band 1000. Soft off: `LITEMALL_SEARCHSTATS_CATALOG_ENABLED=false`.
+  RAISED (title hygiene, `SupplierTitle`): live titles carry marketplace boilerplate — "cross
+  border" (228 titles), "tiktok temu" (126), "amazon shipping" (124), "factory supply" (116),
+  "cifbuy" (469). Still open here: `seasons` on `/srv/goods/batch`; server-side validation on
+  `PUT /insight/season-rules/{key}`. Part B (external trends) stays unbuilt (paid key).
 - **Status 2026-11-23 02:08 UTC — ADMIN HALF DEPLOYED TOO (user: "merge and deploy").**
   `gwadmin-deliverability/ship.sh` ran from the session: rollback tag `pre-20261123` = the
   2026-10-03 admin image (so the 2026-11-22 `gwadmin-season-order-delete` bundle had NEVER been
