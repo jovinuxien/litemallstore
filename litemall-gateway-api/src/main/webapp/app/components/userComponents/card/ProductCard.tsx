@@ -106,8 +106,6 @@ const ProductCard: React.FC<Props> = ({ product, nameNode }) => {
     couponFlag?: number | string;
     groupon_flag?: number | string;
     grouponFlag?: number | string;
-    eu_flag?: number | string;
-    euFlag?: number | string;
     seasons?: unknown;
   };
   const id = goodId(p);
@@ -135,19 +133,10 @@ const ProductCard: React.FC<Props> = ({ product, nameNode }) => {
   // source field `groupon_flag`, 1 = an ACTIVE combination campaign covers
   // this product; missing (old docs / non-search DTOs) means 0.
   const hasGroupon = Number(p.groupon_flag ?? p.grouponFlag ?? 0) === 1;
-  // Wave-27 EU stock: same always-present 0/1 OCS contract as the flags above,
-  // but NOT an offer — it says where the goods physically are, so it never
-  // competes for the single overlay slot and never displaces a deal. It renders
-  // on the logistics line beside free shipping.
-  //
-  // The flag answers "did the last probe find EU stock", and 0 lumps "probed,
-  // none" together with "never probed" — so a positive is a fact and a negative
-  // is an unknown. Hence a badge only ever appears, never a "ships from China"
-  // counterpart. The hit carries NO country (verified against the live index),
-  // which is why this cannot borrow the PDP's "Ships from Germany" phrasing.
-  const inEuStock = Number(p.eu_flag ?? p.euFlag ?? 0) === 1;
+  // EU stock (`eu_flag`) is deliberately NOT shown on cards (user decision 2026-11-29):
+  // the flag is an admin-side fact now. The PDP and checkout keep their own origin lines.
   // Season membership (`seasons: ["autumn","winter"]`, scored nightly for every
-  // season) is a merchandising fact like EU stock, not an offer: same line,
+  // season) is a merchandising fact, not an offer: it sits on the facts line,
   // never the overlay slot. The chip names only the season the store is
   // RUNNING — read from the active season page the header already loaded
   // (cards listen, never ask — see season.ts) — so nothing says "Summer" in
@@ -277,13 +266,6 @@ const ProductCard: React.FC<Props> = ({ product, nameNode }) => {
         {seasonTag && (
           <div className="lm-card__season" title={seasonCollection ? t('card.seasonTitle', { collection: seasonCollection }) : undefined}>
             {seasonName(seasonTag, t)}
-          </div>
-        )}
-
-        {inEuStock && (
-          <div className="lm-card__eustock" title={t('card.euStockTitle')}>
-            <span aria-hidden="true" className="lm-card__eustock-dot" />
-            {t('card.euStock')}
           </div>
         )}
 

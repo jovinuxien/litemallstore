@@ -13,8 +13,6 @@
     "endsIn": "⏱ Ends in {{remaining}}",
     "claimed": "{{pct}}% claimed",
     "seasonTitle": "In our {{collection}} collection.",
-    "euStockTitle": "In an EU warehouse at our last stock check.",
-    "euStock": "EU stock",
     "freeShipping": "🚚 Free shipping",
     "added": "Added ✓",
     "addToCart": "Add to cart",

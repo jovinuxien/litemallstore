@@ -126,11 +126,11 @@ describe('season chip on a product card', () => {
     expect(screen.getByTitle('In our Autumns Deal collection.')).toBeTruthy();
   });
 
-  it('is context, not an offer: coexists with a live deal overlay and the EU stock chip', async () => {
+  it('is context, not an offer: coexists with a live deal overlay and the coupon chip', async () => {
     await runningSeason(AUTUMN_RAIL);
     card({ ...BASE, seasons: ['autumn'], hot: true, eu_flag: 1, coupon_flag: 1 });
     expect(screen.getByText('Limited time deal')).toBeTruthy();
-    expect(screen.getByText('EU stock')).toBeTruthy();
+    expect(screen.queryByText('EU stock')).toBeNull();
     expect(screen.getByText('Coupon')).toBeTruthy();
     expect(screen.getByText('Autumn')).toBeTruthy();
     // Never on the image overlay, where ONE badge at most is the rule.

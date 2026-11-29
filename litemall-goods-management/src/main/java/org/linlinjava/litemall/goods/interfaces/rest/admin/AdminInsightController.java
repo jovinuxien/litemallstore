@@ -8,6 +8,7 @@ import org.linlinjava.litemall.goods.application.promo.PromoCandidateAdminServic
 import org.linlinjava.litemall.goods.application.insight.ArrivalInsightService;
 import org.linlinjava.litemall.goods.application.insight.CategoryMarginService;
 import org.linlinjava.litemall.goods.application.insight.EuSourcingService;
+import org.linlinjava.litemall.goods.application.insight.EuStockAdminService;
 import org.linlinjava.litemall.goods.application.insight.GovernanceResult;
 import org.linlinjava.litemall.goods.application.insight.InsightService;
 import org.linlinjava.litemall.goods.application.insight.MarginBasisService;
@@ -104,6 +105,7 @@ public class AdminInsightController {
     private final SearchTrendingService searchTrendingService;
     private final CatalogNarrowingService catalogNarrowingService;
     private final EuSourcingService euSourcingService;
+    private final EuStockAdminService euStockAdminService;
 
     public AdminInsightController(InsightService insightService,
                                   RetirementAdminService retirementAdminService,
@@ -117,7 +119,8 @@ public class AdminInsightController {
                                   SearchStatRollupTask searchStatRollupTask,
                                   SearchTrendingService searchTrendingService,
                                   CatalogNarrowingService catalogNarrowingService,
-                                  EuSourcingService euSourcingService) {
+                                  EuSourcingService euSourcingService,
+                                  EuStockAdminService euStockAdminService) {
         this.insightService = insightService;
         this.retirementAdminService = retirementAdminService;
         this.arrivalInsightService = arrivalInsightService;
@@ -131,6 +134,7 @@ public class AdminInsightController {
         this.searchTrendingService = searchTrendingService;
         this.catalogNarrowingService = catalogNarrowingService;
         this.euSourcingService = euSourcingService;
+        this.euStockAdminService = euStockAdminService;
     }
 
     /**
@@ -228,6 +232,31 @@ public class AdminInsightController {
     @GetMapping("/eu-sourcing")
     public Object euSourcing() {
         return ResponseUtil.ok(euSourcingService.report());
+    }
+
+    /**
+     * On-sale products whose last stock check found units in an EU warehouse, most units first,
+     * with {@code totals{onSale, checked, euStocked}}. The storefront card chip was removed
+     * 2026-11-29; this is where that flag is read now.
+     */
+    @GetMapping("/eu-stock")
+    public Object euStock(@RequestParam(required = false) Integer page,
+                          @RequestParam(required = false) Integer limit) {
+        return ResponseUtil.ok(euStockAdminService.report(page, limit));
+    }
+
+    /**
+     * The EU-stock flag for a page of goods ids ({@code ids=1,2,3}, at most 100): one row per
+     * goods WITH a measured reading, the rest absent. Feeds the admin goods list badges.
+     */
+    @GetMapping("/eu-stock/by-goods")
+    public Object euStockByGoods(@RequestParam(required = false) String ids) {
+        try {
+            return ResponseUtil.ok(euStockAdminService.forGoods(
+                    org.linlinjava.litemall.goods.application.goods.WarehouseOriginService.parseIds(ids)));
+        } catch (IllegalArgumentException ex) {
+            return ResponseUtil.fail(402, ex.getMessage());
+        }
     }
 
     // ---- Wave 26: narrowing the storefront to an anchor ------------------------------------------

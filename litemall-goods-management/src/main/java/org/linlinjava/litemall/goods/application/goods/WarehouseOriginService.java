@@ -147,7 +147,7 @@ public class WarehouseOriginService {
     }
 
     /** The configured EU countries actually seen for this product, so the badge names real ones. */
-    List<String> euCountriesOf(String warehouseCountries) {
+    public List<String> euCountriesOf(String warehouseCountries) {
         List<String> seen = new ArrayList<>();
         if (warehouseCountries == null || warehouseCountries.isBlank()) {
             return seen;
