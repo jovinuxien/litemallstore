@@ -3076,7 +3076,29 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag BUILT 2026-11-29, NOT merged, NOT deployed (storefront + goods-management + gateway-admin, one branch); currency selector removal live since 2026-11-29 21:36 UTC (master `c3ce6db63`, image `build-c3ce6db63`, rollback tag `pre-20261129-noselector`); search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started
+### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag DEPLOYED 2026-11-29 23:24 UTC (master `12ebf99fb`, three containers on images `build-12ebf99fb`, rollback tags `pre-20261129-eustock`); currency selector removal live since 2026-11-29 21:36 UTC; search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started; no active assignment
+- **Status 2026-11-29 23:24 UTC — EU STOCK CHANGE MERGED + DEPLOYED (user: "go ahead"; run from the
+  session).** Master merged in first (CLAUDE.md only), ref moved to `12ebf99fb`, origin pushed. One
+  workstation build of the repo Dockerfile's builder stage from a clean `git archive` (BUILD
+  SUCCESS, SPA assertion OK in both gateway jars); the goods jar booted alone on dev :8082 with CJ
+  creds unset (Started 29 s, Flyway validated 66, new endpoints 401, PDP detail 200; stopped).
+  Bundles `~/litemall-deploys/{goods-eu-stock-admin,gwadmin-eu-stock,gwapi-eu-chip-removed}`
+  (jar sha256 `59e7659e…`, `c1bc90f3…`, `037ed485…`), VPS dirs
+  `/root/deploy-20261129-{goods,gwadmin,gwapi}-eustock`, rollback = `bash <dir>/rollback.sh`.
+  Shipped goods 23:22, admin 23:23, storefront 23:24 UTC; each healthy in 15 s, 0 ERRORs, running
+  jar == shipped jar. Preflight MemAvailable 5.5 GB, disk 37 G. No migration (validated 65), no
+  env, the VPS checkout NOT moved (`f47ade727`), master NOT pushed to `/opt/litemall.git`.
+  `verify.sh` ×3: `EuStockAdminService` in the running goods jar; both new endpoints 401 through
+  the admin edge; admin bundle `main.de06df94.js` carries the EU stock strings, deep link
+  `/admin/goods/eu-stock` 200; storefront bundle `main.50f8b98518716d08361a.js` has
+  `lm-card__eustock` 0 while the search filter string remains; probes 200 / 401. **Prod data the
+  admin page will list: 24,794 on sale, 23,436 checked, 1,601 with EU stock.** Real browser
+  against production: `/search?q=lamp&eu_flag=1` 12 cards and `/` 20 cards, 0 chips, filter still
+  present, 0 page errors. goods-management 1.23 GiB / 1.5 GiB (82%) at +3 min — the 2048m raise
+  noted 2026-11-05 is still open. The gateway-admin session had already shipped the tracking
+  panel the same day; this admin jar contains it. NOT seen: the admin pages with a signed-in
+  admin (USER-SIDE: Goods list tag, "EU stock only", Goods > EU stock).
+
 - **Status 2026-11-29 (late) — EU STOCK: CARD CHIP REMOVED, FLAG MOVED TO THE ADMIN SITE. BUILT,
   not merged, not deployed (user ask the same day; storefront scope answered "only the card
   chip").** Three modules on THIS branch (the goods-management and gateway-admin worktrees were
