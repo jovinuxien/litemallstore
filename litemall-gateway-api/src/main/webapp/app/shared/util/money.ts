@@ -77,6 +77,37 @@ export const toDisplayAmount = (v: number | string | null | undefined): number =
   return rounded;
 };
 
+/** The mark written beside an amount in the display currency: "€" · "£" · "kr". */
+export const displayUnit = (): string => {
+  const cur = currentCurrency();
+  return cur === CHARGE_CURRENCY ? '€' : cur === 'GBP' ? '£' : 'kr';
+};
+
+/** Smallest step a shopper can type in the display currency (1 for kronor, 0.01 otherwise). */
+export const displayStep = (): number => 1 / 10 ** DECIMALS[currentCurrency()];
+
+/**
+ * A price BOUND typed in the display currency → the euro bound to filter the index
+ * with (the index is priced in euros). The inverse of `toDisplayAmount`, by what the
+ * shopper SEES: "from 100 kr" keeps every product whose price reads 100 kr or more,
+ * "to 300 kr" every product that reads 300 kr or less — so the bound is the first
+ * (min) or last (max) euro cent whose rounded display price is still inside.
+ * Identity for EUR. Never negative.
+ */
+export const displayBoundToEur = (v: number, side: 'min' | 'max'): number => {
+  const cur = currentCurrency();
+  const rate = currentRate();
+  if (cur === CHARGE_CURRENCY || !(rate > 0) || !Number.isFinite(v)) return v;
+  const half = 0.5 / 10 ** DECIMALS[cur];
+  if (side === 'min') {
+    const cents = Number((((v - half) / rate) * 100).toPrecision(12));
+    return Math.max(0, Math.ceil(cents)) / 100;
+  }
+  // Strictly below the half-way point: a price exactly on it reads one unit higher.
+  const cents = Number((((v + half) / rate) * 100).toPrecision(12));
+  return Math.max(0, Number.isInteger(cents) ? cents - 1 : Math.floor(cents)) / 100;
+};
+
 const writeDisplay = (amount: number, digits: number): string => {
   const cur = currentCurrency();
   const tag = currentLocaleTag();

@@ -3076,7 +3076,30 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — display currency stage A LIVE on trovemo.com since 2026-11-28 16:17 UTC (show SEK/DKK/NOK/GBP by visitor country, charge EUR; image `build-ca0103c47`, rollback tag `pre-20261128`, off again = `deactivate.sh`); stage B (charge local currency) not started
+### Worktree: `gateway-api` — search price filter in the display currency BUILT on `fix/gateway-api` 2026-11-29 (not merged, not deployed); display currency stage A LIVE on trovemo.com since 2026-11-28 16:17 UTC (image `build-ca0103c47`, rollback tag `pre-20261128`, off again = `deactivate.sh`); stage B (charge local currency) not started
+- **Status 2026-11-29 — SEARCH PRICE FILTER IN THE DISPLAY CURRENCY BUILT (plan approved by the
+  user the same day; record `litemall-gateway-api/docs/spec-display-currency.md` §4a).** NOT merged,
+  NOT deployed. Storefront only: no backend, no migration, no env, no reindex. Closes the limit
+  stage A shipped with (the filter took euros beside krona prices).
+  - `modules/search/instantsearch/PriceRangeInput.tsx`: the stock `<RangeInput>` while prices are
+    euros; with a converted display the same markup on `useRange` (cent precision), range and
+    applied bounds shown in the display currency, typed values converted to EURO bounds
+    (`displayBoundToEur` in `money.ts`: the first / last cent whose price READS as the typed
+    figure). The refinement and `?price=` URL stay in euros. Heading "Price (kr)" / "Price (£)"
+    (`rail.priceIn`, en/sv/da; `rail.priceEur` is gone); chips read "≥ 100 kr".
+  - ⚠ **The headless run CAUGHT a real defect:** the range connector re-rounds its input with
+    floor/ceil on `value * 100` in binary floating point (9.04 * 100 = 903.99…), so 9.03 went out
+    and a "99 kr" product entered a "from 100 kr" search. `forConnector` nudges each bound inward
+    by 1e-7; a spec pins every cent from 0 to 300. The unit specs alone had passed.
+  - Checks: jest **72 suites / 572 tests** (was 71 / 554), tsc 0, `i18n:check` 0, prod build clean;
+    headless real-click run of the built bundle `docs/headless/price-filter/` **26/26, 0 page
+    errors** (SEK, sv, da + DKK, GBP, EUR, feature off); stage A harness 67/67. Production,
+    read-only: `/srv/search` honours cent bounds (`price=9.04,27.28` → 789 hits, `9,28` → 808).
+  - Known limits, both older than this change: the range ends at the top price bucket (€125 /
+    1,377 kr) — a bound typed above it is pulled back to it; the dynamic "Variant price" facet
+    renders a range box whose refinement the search adapter never sends (`numericToPrice` maps
+    `price` only), so that box filters nothing in any currency.
+  - Deploy = gateway-api container only, workstation-built jar, after merge, on the user's word.
 - **Status 2026-11-28 16:17 UTC — STAGE A DEPLOYED + ACTIVATED (user: "go ahead"; bundle
   `gwapi-display-currency-2`, run from the session).** First `ship.sh` aborted at its own disk check
   (5 G free). Cause was NOT the deploys: MySQL binary logs held 29 G (30-day default, ~1 G a day
