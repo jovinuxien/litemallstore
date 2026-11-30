@@ -2276,6 +2276,21 @@
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
 ### Worktree: `goods-management` — hot keywords from the catalogue DEPLOYED to trovemo.com 2026-11-29 23:58 UTC (image `build-7fe837d15`, rollback tag `pre-20261130`, mem_limit 2048m live); first keyword refresh NOT yet run (04:45 UTC nightly or admin "Refresh trending")
+- **Status 2026-11-30 — FIRST REFRESH RAN ON PROD (00:18:56 UTC); FOLLOW-UP BUILT + MERGED
+  (`0224bd295`), bundle `~/litemall-deploys/goods-hot-keywords-2` prepared, NOT shipped.** The
+  admin "Refresh trending" button answered **524**: the refresh outlasts Cloudflare's 100 s
+  request limit, but it finished server-side — row 6 un-hotted (total 35, relaxed), eight
+  band-1000 rows served (garden, furniture, home improvement, festive, living room, christmas
+  tree, wall art, storage cabinet), default "garden", every one `relaxed=False` with ≥ 611
+  hits. Follow-up: `POST …/search-stats/trending/refresh` now STARTS the refresh and answers at
+  once with a `message` (the admin panel renders `message`; includes the last finished result);
+  `GET …/search-stats/trending/last` = running flag + last full summary; refreshes are
+  exclusive (nightly and button cannot interleave); the "hot rows served" log line counted 0
+  because rows added in the run have no id (fixed, + `served` key); "festive" is a stop word
+  (user request). Suite **701 run / 0 failures / 8 skipped**; jar booted alone on dev :8082,
+  both endpoints 401. Ship: `bash ~/litemall-deploys/goods-hot-keywords-2/ship.sh` (VPS dir
+  `/root/deploy-20261130b-goods`, rollback tag `pre-20261130b`), then press the button and run
+  `verify.sh keywords` a few minutes later (no "festive").
 - **Status 2026-11-29 23:58 UTC — DEPLOYED (user ran `ship.sh`; `verify.sh` run from the session).**
   Master `ed3c9a74a` pushed to `/opt/litemall.git`, checkout refreshed before the recreate; the
   replaced image was one from 2026-11-29 23:21 (a peer's deploy, contained in this jar's
