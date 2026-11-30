@@ -2277,7 +2277,7 @@
 
 ### Worktree: `goods-management` — hot keywords from the catalogue DEPLOYED to trovemo.com 2026-11-29 23:58 UTC (image `build-7fe837d15`, rollback tag `pre-20261130`, mem_limit 2048m live); first keyword refresh NOT yet run (04:45 UTC nightly or admin "Refresh trending")
 - **Status 2026-11-30 — FIRST REFRESH RAN ON PROD (00:18:56 UTC); FOLLOW-UP BUILT + MERGED
-  (`0224bd295`), bundle `~/litemall-deploys/goods-hot-keywords-2` prepared, NOT shipped.** The
+  (`0224bd295`) and DEPLOYED 01:05 UTC (image `build-0224bd295`, rollback tag `pre-20261130b`; verify passed: jar identical, healthy in 15 s, 0 ERROR lines, new endpoint 401, 68% of 2 GiB). NOT yet seen: a background refresh on prod — "festive" stays a chip until the button is pressed or the 04:45 nightly runs.** The
   admin "Refresh trending" button answered **524**: the refresh outlasts Cloudflare's 100 s
   request limit, but it finished server-side — row 6 un-hotted (total 35, relaxed), eight
   band-1000 rows served (garden, furniture, home improvement, festive, living room, christmas
