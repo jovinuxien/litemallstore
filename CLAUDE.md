@@ -2275,7 +2275,37 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — hot keywords from the catalogue DEPLOYED to trovemo.com 2026-11-29 23:58 UTC (image `build-7fe837d15`, rollback tag `pre-20261130`, mem_limit 2048m live); first keyword refresh NOT yet run (04:45 UTC nightly or admin "Refresh trending")
+### Worktree: `goods-management` — season keys on `/srv/goods/batch` + server-side season-rule validation BUILT 2026-11-30, NOT merged, NOT deployed; hot keywords (background refresh) live since 2026-11-30 01:05 UTC (image `build-0224bd295`)
+- **Status 2026-11-30 (later) — SEASON GAPS CLOSED: BUILT on `fix/goods-management`, not merged, not
+  deployed (user approved the two-item plan the same day).** No migration, no litemall-db change, no
+  index field, no reindex, no env.
+  1. `POST /srv/goods/batch` rows carry `seasons: [...]` for season members (the raise from the
+     2026-10-10 chip deploy: 0 chips on 24 cards on the season page and the home season rail).
+     Source = `SeasonSignalResolver.seasonsFor`, the same memoized membership the index field is
+     built from, so no per-id query. The key is left out when empty
+     (`@JsonInclude(NON_EMPTY)` on the aggregate field — this module serializes nulls), so a
+     non-member row is unchanged; a failed lookup leaves the batch as it was. Map shape and the
+     100-id cap unchanged.
+  2. `PUT /insight/season-rules/{key}` is checked by `SeasonRuleValidator` (pure) before anything
+     is stored: name non-blank ≤ 63; windows real `MM-DD`; `terms` a JSON array of strings with at
+     least one match term, no blank term, none both matched and excluded, each ≤ 63 chars;
+     `categoryIds` a JSON array of positive whole numbers; prices ≥ 0 and min ≤ max (a single
+     bound is compared with the stored other bound); `weights` a JSON object of the four known
+     keys, each a number in 1.0–3.0 (an unknown key is refused — a typo used to fall back to the
+     default silently). Refusal = errno 402 with a message naming the field; only fields present
+     in the patch are checked. NOT added: clearing a price bound to NULL.
+  Suite **717 run / 0 failures / 8 skipped** (was 701; +16). ⚠ Run it FORKED (`-DargLine=" "`), not
+  with `-DforkCount=0`: in a reactor build the unforked run has the repo root as working directory
+  and `DeSourcingTargetsTest` + `PageTemplateSeedTest` fail on relative paths (9 false failures).
+  Dev, jar alone on :8082 (CJ creds unset, search URLs on dead ports): Flyway validated 66; with one
+  temporary membership row, goods 10000000 answered `seasons: ["autumn","winter"]` and 10000001 had
+  no key; 101 ids → 402; rule PUT 401 unauthenticated; PDP detail 200; probe rows deleted, JVM
+  stopped. NOT proven live: a refused rule PUT with a signed-in admin (unit seam only; dev has no
+  authserver up). Dev has 0 season candidates of its own; first real chip proof = the prod season
+  page after deploy. Deploy = goods-management container only. RAISED for gateway-api: confirm the
+  season rail passes `seasons` from batch rows to the card. RAISED for gateway-admin: the rule form
+  should show the 402 message verbatim; the comment in `seasonFormat.ts` saying the server
+  validates nothing is now out of date.
 - **Status 2026-11-30 — FIRST REFRESH RAN ON PROD (00:18:56 UTC); FOLLOW-UP BUILT + MERGED
   (`0224bd295`) and DEPLOYED 01:05 UTC (image `build-0224bd295`, rollback tag `pre-20261130b`; verify passed: jar identical, healthy in 15 s, 0 ERROR lines, new endpoint 401, 68% of 2 GiB). NOT yet seen: a background refresh on prod — "festive" stays a chip until the button is pressed or the 04:45 nightly runs.** The
   admin "Refresh trending" button answered **524**: the refresh outlasts Cloudflare's 100 s
