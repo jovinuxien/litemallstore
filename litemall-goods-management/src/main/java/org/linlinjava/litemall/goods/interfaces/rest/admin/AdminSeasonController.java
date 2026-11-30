@@ -6,10 +6,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.linlinjava.litemall.core.util.ResponseUtil;
 import org.linlinjava.litemall.db.domain.LitemallSeasonRule;
 import org.linlinjava.litemall.goods.application.season.SeasonAdminService;
+import org.linlinjava.litemall.goods.application.season.SeasonRuleValidator;
 import org.linlinjava.litemall.goods.application.season.SeasonScoringService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -126,6 +128,17 @@ public class AdminSeasonController {
         patch.setPriceMax(request.priceMax);
         patch.setWeights(request.weights);
         patch.setEnabled(request.enabled);
+        LitemallSeasonRule stored = adminService.rule(key);
+        if (stored == null) {
+            return ResponseUtil.badArgumentValue();
+        }
+        // The scorer reads terms, categories and weights fail-soft, so a malformed value would be
+        // stored and then quietly degrade the season. Refuse it here, naming the field; nothing
+        // is written.
+        Optional<String> problem = SeasonRuleValidator.firstError(patch, stored);
+        if (problem.isPresent()) {
+            return ResponseUtil.fail(402, problem.get());
+        }
         return adminService.updateRule(patch) ? ResponseUtil.ok() : ResponseUtil.badArgumentValue();
     }
 
@@ -168,7 +181,10 @@ public class AdminSeasonController {
         public String day;
     }
 
-    /** Body for a rule patch; every field is optional and null means "leave it alone". */
+    /**
+     * Body for a rule patch; every field is optional and null means "leave it alone". Fields that
+     * are present are checked by {@link SeasonRuleValidator} before anything is stored.
+     */
     public static class SeasonRuleRequest {
         public String name;
         public String windowStartMd;

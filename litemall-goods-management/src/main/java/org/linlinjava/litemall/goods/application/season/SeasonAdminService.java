@@ -129,6 +129,14 @@ public class SeasonAdminService {
         return rules == null ? List.of() : rules;
     }
 
+    /** One rule as stored, or null when the key does not exist. */
+    public LitemallSeasonRule rule(String seasonKey) {
+        if (seasonKey == null || seasonKey.isBlank()) {
+            return null;
+        }
+        return ruleMapper.selectByKey(seasonKey);
+    }
+
     /** Patch one rule's tunable fields. Returns false when the key does not exist. */
     public boolean updateRule(LitemallSeasonRule patch) {
         if (patch == null || patch.getSeasonKey() == null || patch.getSeasonKey().isBlank()) {

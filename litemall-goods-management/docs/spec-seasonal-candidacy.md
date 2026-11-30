@@ -430,3 +430,30 @@ Observed, recorded not hidden:
   the page resolver still caps at 24.
 - Winter/spring/summer still run on their seed terms (`gift`, `storage`, `fan`, `outdoor`) — tune
   each before its page is activated, exactly as §17.4 says.
+
+## 18. Follow-ups built (2026-11-30): `seasons` on batch rows, rule validation on the server
+
+### 18.1 `seasons` rides `POST /srv/goods/batch`
+
+The season page and the home season rail resolve their products through the batch endpoint, whose
+rows had no `seasons` field, so their cards showed no season chip while the same products did in a
+search grid. Each row now carries `seasons: ["autumn", ...]` when the product is a published member
+of at least one season. The source is `SeasonSignalResolver.seasonsFor`, the membership the index
+field is built from. A product in no season gets no key, and its row is unchanged. A failed
+membership lookup leaves the batch as it was.
+
+### 18.2 `PUT /insight/season-rules/{key}` refuses a malformed patch
+
+`SeasonRuleValidator` checks every field present in the patch before anything is stored; an absent
+field still means "leave it alone". A refusal is errno 402 with a message naming the field.
+
+| Field | Rule |
+| --- | --- |
+| `name` | not blank, at most 63 characters |
+| `windowStartMd`, `windowEndMd` | a real date written `MM-DD` (`02-29` allowed) |
+| `terms` | JSON array of strings; no blank term; each term at most 63 characters; at least one match term; no term both matched and excluded |
+| `categoryIds` | JSON array of positive whole numbers (may be empty) |
+| `priceMin`, `priceMax` | 0 or more; min not above max, a single bound being compared with the stored other bound |
+| `weights` | JSON object; only `euMultiplier`, `freshnessBonusMax`, `categoryBoost`, `demandWeight`; each a number from 1.0 to 3.0 |
+
+Not built: clearing a price bound to NULL through the patch.

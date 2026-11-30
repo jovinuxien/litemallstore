@@ -108,6 +108,8 @@ public class LitemallGoodsController {
 
     @Autowired
     private MessageProducer messageProducer;
+    @Autowired
+    private org.linlinjava.litemall.goods.domain.service.elastic.SeasonSignalResolver seasonSignalResolver;
 
     // Wave 28 §3.1: batched warehouse-origin read for the checkout (same measurement as the PDP badge).
     @Autowired
@@ -592,7 +594,33 @@ public class LitemallGoodsController {
             return ResponseUtil.fail(402, "at most " + BATCH_MAX_IDS + " ids per request");
         }
         List<LitemallGoodsAggregate> goodsList = goodsServiceApi.getAllGoodByIds(goodsIds.stream().map(LitemallGoodsId::new).toList());
+        attachSeasons(goodsList);
         return goodsList.stream().collect(Collectors.toMap(g -> g.getGoodsId().getId(), Function.identity()));
+    }
+
+    /**
+     * Season membership on batch rows. The season page and the home season rail resolve through
+     * this endpoint, and without the field their cards carried no season chip while the same
+     * products did in a search grid. One memoized membership snapshot serves the whole batch (no
+     * per-id query). Decoration only: a failed lookup leaves the rows as they were.
+     */
+    private void attachSeasons(List<LitemallGoodsAggregate> goodsList) {
+        if (seasonSignalResolver == null || goodsList == null) {
+            return;
+        }
+        try {
+            for (LitemallGoodsAggregate goods : goodsList) {
+                if (goods == null || goods.getGoodsId() == null) {
+                    continue;
+                }
+                List<String> seasons = seasonSignalResolver.seasonsFor(goods.getGoodsId().getId());
+                if (seasons != null && !seasons.isEmpty()) {
+                    goods.setSeasons(seasons);
+                }
+            }
+        } catch (RuntimeException ex) {
+            logger.warn("season membership not attached to a goods batch: {}", ex.toString());
+        }
     }
 
     /** Bound on {@code POST /batch} — same figure as the origin read; a rail is at most 24 ids. */
