@@ -426,4 +426,74 @@ public class SearchTrendingServiceTest {
         assertFalse(SearchTrendingService.overlaps("string lights", "flower pot"));
         assertFalse(SearchTrendingService.overlaps("garden", "gardenia"));
     }
+
+    // ---- background run, exclusivity ----------------------------------------------------------------
+
+    @Test
+    public void summaryCountsRowsAddedThisRunAsServed() {
+        candidates(phrase("garden hose", 300), word("planter", 90));
+        existingRows(keywordRow(8, "garden", true, 100));
+        when(fitChecker.check("garden")).thenReturn(fit(500));
+
+        // "garden hose" shares a word with nothing selected before it; the admin row stays hot.
+        Map<String, Object> summary = service.refresh();
+
+        assertEquals(1 + adds().size(), summary.get("served"));
+    }
+
+    @Test
+    public void backgroundRefreshAnswersAtOnceAndKeepsTheResultReadable() {
+        List<Runnable> queued = new ArrayList<>();
+        service.backgroundExecutor = queued::add;
+        candidates(word("planter", 90));
+
+        Map<String, Object> answer = service.refreshInBackground();
+
+        assertEquals(true, answer.get("started"));
+        assertTrue(((String) answer.get("message")).startsWith("Refresh started."));
+        verify(keywordService, never()).add(any());
+        assertEquals(null, service.lastRun().get("summary"));
+
+        queued.get(0).run();
+
+        assertEquals(1, adds().size());
+        Map<String, Object> last = service.lastRun();
+        assertEquals(false, last.get("running"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> summary = (Map<String, Object>) last.get("summary");
+        assertEquals(1, summary.get("served"));
+        // The next press reports what the finished run did.
+        String message = (String) service.refreshInBackground().get("message");
+        assertTrue(message.contains("from the catalogue [planter]"), message);
+    }
+
+    @Test
+    public void aSecondRefreshWhileOneRunsChangesNothing() {
+        Map<String, Object>[] inner = new Map[2];
+        when(candidateSource.candidates()).thenAnswer(invocation -> {
+            // Re-entrant call while the first refresh is mid-flight.
+            inner[0] = service.refresh();
+            inner[1] = service.refreshInBackground();
+            return List.of(word("planter", 90));
+        });
+
+        service.refresh();
+
+        assertEquals("a refresh is already running", inner[0].get("skipped"));
+        assertEquals(false, inner[1].get("started"));
+        assertTrue(((String) inner[1].get("message")).startsWith("A refresh is already running"));
+        assertEquals(1, adds().size());
+    }
+
+    @Test
+    public void backgroundRefreshRefusesHonestlyWhenSwitchedOff() {
+        properties.setEnabled(false);
+        List<Runnable> queued = new ArrayList<>();
+        service.backgroundExecutor = queued::add;
+
+        Map<String, Object> answer = service.refreshInBackground();
+
+        assertEquals(false, answer.get("started"));
+        assertTrue(queued.isEmpty());
+    }
 }

@@ -1,6 +1,8 @@
 package org.linlinjava.litemall.goods.application.search;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -9,6 +11,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.linlinjava.litemall.goods.application.search.CatalogKeywordCandidateSource.Candidate;
 import org.linlinjava.litemall.goods.application.search.CatalogKeywordCandidateSource.Kind;
 import org.linlinjava.litemall.goods.application.search.KeywordFitChecker.Fit;
@@ -65,6 +69,19 @@ public class SearchTrendingService {
     private final CatalogKeywordCandidateSource candidateSource;
     private final KeywordFitChecker fitChecker;
 
+    /** One refresh at a time — the nightly run and an admin's button must not interleave writes. */
+    private final AtomicBoolean running = new AtomicBoolean(false);
+    private volatile Instant startedAt;
+    private volatile Instant lastFinishedAt;
+    private volatile Map<String, Object> lastSummary;
+
+    /** Runs the admin-triggered refresh off the request thread. Replaced in tests. */
+    Executor backgroundExecutor = task -> {
+        Thread thread = new Thread(task, "trending-refresh");
+        thread.setDaemon(true);
+        thread.start();
+    };
+
     public SearchTrendingService(LitemallSearchStatMapper statMapper,
                                  LitemallKeywordService keywordService,
                                  LitemallSearchStatsProperties properties,
@@ -84,6 +101,7 @@ public class SearchTrendingService {
         final Set<Integer> hotIds = new LinkedHashSet<>();
         final Map<String, Fit> fits = new HashMap<>();
         int rejectedQuality;
+        int addedRows;
 
         Run(List<LitemallKeyword> existing) {
             this.existing = existing;
@@ -127,13 +145,114 @@ public class SearchTrendingService {
             auto.setIsDefault(false);
             auto.setSortOrder(band);
             keywordService.add(auto);
+            addedRows++;
             // Visible to the later passes of this run (text match only — it has no id yet).
             byText.putIfAbsent(text, auto);
         }
     }
 
-    /** Recompute the hot set. Honest summary out; kill-switch and a dead index refuse honestly. */
+    /**
+     * Recompute the hot set and return its summary. Exclusive: a call made while another
+     * refresh is running changes nothing and says so ({@code skipped}). Kill-switch and a dead
+     * index refuse honestly.
+     */
     public Map<String, Object> refresh() {
+        if (!running.compareAndSet(false, true)) {
+            Map<String, Object> skipped = new LinkedHashMap<>();
+            skipped.put("enabled", properties.isEnabled());
+            skipped.put("skipped", "a refresh is already running");
+            return skipped;
+        }
+        startedAt = Instant.now();
+        try {
+            Map<String, Object> summary = doRefresh();
+            lastSummary = summary;
+            lastFinishedAt = Instant.now();
+            return summary;
+        } finally {
+            running.set(false);
+        }
+    }
+
+    /**
+     * Start a refresh without waiting for it. The refresh reads every on-sale title and runs
+     * a few hundred searches — minutes on the live catalogue, longer than the edge allows one
+     * request (the admin button answered 524 on 2026-11-30 while the refresh itself finished).
+     * Returns at once with a {@code message}; the outcome is readable through {@link #lastRun()}.
+     */
+    public Map<String, Object> refreshInBackground() {
+        Map<String, Object> answer = new LinkedHashMap<>();
+        if (!properties.isEnabled()) {
+            answer.put("started", false);
+            answer.put("message", "Search stats are switched off (LITEMALL_SEARCHSTATS_ENABLED=false); hot keywords were not touched.");
+            return answer;
+        }
+        if (running.get()) {
+            answer.put("started", false);
+            answer.put("message", "A refresh is already running (started " + clock(startedAt)
+                    + " UTC). It takes a few minutes. " + lastRunSentence());
+            return answer;
+        }
+        String before = lastRunSentence();
+        backgroundExecutor.execute(() -> {
+            try {
+                refresh();
+            } catch (RuntimeException e) {
+                log.warn("search-stats trending: background refresh failed", e);
+                Map<String, Object> failed = new LinkedHashMap<>();
+                failed.put("enabled", true);
+                failed.put("error", e.toString());
+                lastSummary = failed;
+                lastFinishedAt = Instant.now();
+            }
+        });
+        answer.put("started", true);
+        answer.put("message", "Refresh started. It takes a few minutes; the storefront's trending keywords update when it finishes. "
+                + before);
+        return answer;
+    }
+
+    /** {running, startedAt?, finishedAt?, summary?} of the most recent refresh since this service started. */
+    public Map<String, Object> lastRun() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        boolean isRunning = running.get();
+        out.put("running", isRunning);
+        if (isRunning && startedAt != null) {
+            out.put("startedAt", startedAt.toString());
+        }
+        out.put("finishedAt", lastFinishedAt == null ? null : lastFinishedAt.toString());
+        out.put("summary", lastSummary);
+        return out;
+    }
+
+    private String lastRunSentence() {
+        Map<String, Object> summary = lastSummary;
+        if (summary == null || lastFinishedAt == null) {
+            return "No refresh has finished since the service last started.";
+        }
+        Object catalog = summary.get("catalog");
+        Object catalogTop = catalog instanceof Map<?, ?> map ? map.get("top") : null;
+        return "Last finished " + clock(lastFinishedAt) + " UTC: from searches " + summary.get("top")
+                + ", from the catalogue " + catalogTop + ", removed as thin " + thinKeywords(summary) + ".";
+    }
+
+    private static List<Object> thinKeywords(Map<String, Object> summary) {
+        List<Object> out = new ArrayList<>();
+        if (summary.get("unhottedThin") instanceof List<?> rows) {
+            for (Object row : rows) {
+                if (row instanceof Map<?, ?> map) {
+                    out.add(map.get("keyword"));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String clock(Instant instant) {
+        return instant == null ? "?" : instant.truncatedTo(ChronoUnit.SECONDS).toString().replace("T", " ").replace("Z", "");
+    }
+
+    private Map<String, Object> doRefresh() {
         Map<String, Object> summary = new LinkedHashMap<>();
         if (!properties.isEnabled()) {
             log.info("search-stats trending: disabled by kill-switch — hot keywords untouched");
@@ -156,8 +275,11 @@ public class SearchTrendingService {
         Set<String> catalogTop = catalogPass(run, demandTop, summary);
         summary.put("rejectedQuality", run.rejectedQuality);
         summary.put("unhottedThin", fitGuard(run));
+        // Rows added this run have no id yet, so they are counted separately.
+        int served = run.hotIds.size() + run.addedRows;
+        summary.put("served", served);
         log.info("search-stats trending: demand top {}, catalogue top {}, {} hot rows served",
-                demandTop, catalogTop, run.hotIds.size());
+                demandTop, catalogTop, served);
         return summary;
     }
 

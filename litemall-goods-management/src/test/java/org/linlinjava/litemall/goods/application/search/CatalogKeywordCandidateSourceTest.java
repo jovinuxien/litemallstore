@@ -131,12 +131,14 @@ public class CatalogKeywordCandidateSourceTest {
         when(categoryService.queryL1()).thenReturn(List.of(
                 category(1, "Home, Garden & Furniture"), category(2, "Women's Clothing")));
         when(categoryService.queryByPid(1)).thenReturn(List.of(
-                category(11, "Garden Supplies"), category(12, "Cross-Stitch")));
+                category(11, "Garden Supplies"), category(12, "Cross-Stitch"), category(13, "Festive & Party Supplies")));
+        when(countService.countOnSaleInSubtree(13)).thenReturn(900L);
         when(countService.countOnSaleInSubtree(11)).thenReturn(40L);
         when(countService.countOnSaleInSubtree(12)).thenReturn(0L);
 
         // "home" is a stop word on its own and "supplies" stays inside its phrase.
-        assertEquals(List.of("garden", "furniture", "garden supplies"), texts());
+        // "festive" alone is a stop word; "party supplies" is the usable part of that name.
+        assertEquals(List.of("garden", "furniture", "garden supplies", "party supplies"), texts());
         CatalogKeywordCandidateSource.Candidate child = source.candidates().get(2);
         assertEquals(40L, child.supply());
         assertEquals(CatalogKeywordCandidateSource.Kind.CATEGORY, child.kind());

@@ -406,7 +406,15 @@ public class AdminInsightController {
      */
     @PostMapping("/search-stats/trending/refresh")
     public Object searchStatsTrendingRefresh() {
-        return ResponseUtil.ok(searchTrendingService.refresh());
+        // Started in the background: the refresh outlasts the edge's per-request time limit.
+        // The answer carries a `message` (what the admin panel shows) incl. the last result.
+        return ResponseUtil.ok(searchTrendingService.refreshInBackground());
+    }
+
+    /** Whether a refresh is running, and the full summary of the last one that finished. */
+    @GetMapping("/search-stats/trending/last")
+    public Object searchStatsTrendingLast() {
+        return ResponseUtil.ok(searchTrendingService.lastRun());
     }
 
     // ---- shared ---------------------------------------------------------------------------------

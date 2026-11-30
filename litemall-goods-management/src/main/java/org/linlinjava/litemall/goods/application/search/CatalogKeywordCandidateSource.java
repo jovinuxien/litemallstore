@@ -63,7 +63,9 @@ public class CatalogKeywordCandidateSource {
             "factory", "supply", "wholesale", "cifbuy", "pick", "service", "jue", "dropshipping",
             // attributes that are not things: they only produce pairs like "solar powered"
             "powered", "mounted", "rechargeable", "operated", "resistant", "anti", "slip", "pre", "lit",
-            "modern", "minimalist", "vintage", "artificial", "decorative", "work", "display", "soft");
+            "modern", "minimalist", "vintage", "artificial", "decorative", "work", "display", "soft",
+            // category-name parts that read badly alone ("Festive & Party Supplies")
+            "festive");
 
     private final CatalogGoodsCountService goodsCountService;
     private final LitemallCategoryService categoryService;
