@@ -2275,7 +2275,22 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — season keys on `/srv/goods/batch` + server-side season-rule validation BUILT 2026-11-30, NOT merged, NOT deployed; hot keywords (background refresh) live since 2026-11-30 01:05 UTC (image `build-0224bd295`)
+### Worktree: `goods-management` — season keys on `/srv/goods/batch` + server-side season-rule validation DEPLOYED to trovemo.com 2026-11-30 21:27 UTC (image `build-dea0dda17`, rollback tag `pre-20261130c`); no active assignment
+- **Status 2026-11-30 21:27 UTC — SEASON GAPS: MERGED + DEPLOYED (user: "merge and deploy"; run
+  from the session).** Master fast-forwarded to `dea0dda17` (code `9ed98604a`). Jar built on the
+  workstation from a clean `git archive` of master (BUILD EXIT 0, sha256 `1b5915f6…`), booted alone
+  on dev :8082 (Flyway validated 66, Started 30 s, batch 200, rule PUT 401; stopped). Bundle
+  `~/litemall-deploys/goods-season-batch/`, VPS dir `/root/deploy-20261130c-goods`. `ship.sh`:
+  master pushed to `/opt/litemall.git` (`b32494406..dea0dda17`), preflight MemAvailable 5,971 MB,
+  disk 31 G, previous image `6e9e96e9…` (01:05 UTC) tagged `pre-20261130c`, ONLY goods-management
+  recreated: healthy in 15 s, Started 8.1 s, Flyway validated 65 / nothing applied. `verify.sh`:
+  running jar == shipped, `SeasonRuleValidator` in the jar, env unchanged, 0 ERROR / 0 DEBUG lines,
+  **the 24 ids of the live season rail through `POST /srv/goods/batch`: 24 of 24 rows carry
+  `seasons` (autumn 24, winter 10)**, rule PUT 401 through the admin edge, storefront probes 200,
+  1.15 GiB / 2 GiB (58%). NOT seen: the chips in a real browser on the season page (depends on the
+  storefront passing `seasons` from batch rows to the card — gateway-api); a refused rule PUT
+  with a signed-in admin. Rollback: `bash /root/deploy-20261130c-goods/rollback.sh`. MAIN's
+  working tree is stale after this ref-only merge.
 - **Status 2026-11-30 (later) — SEASON GAPS CLOSED: BUILT on `fix/goods-management`, not merged, not
   deployed (user approved the two-item plan the same day).** No migration, no litemall-db change, no
   index field, no reindex, no env.
