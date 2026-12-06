@@ -2312,7 +2312,22 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — category quota model stages 1 + 2 MERGED 2026-12-06 (master `ec5134b4d`), model switched OFF by default; deploy bundle `~/litemall-deploys/goods-quota-model` REBUILT with both stages, NOT SHIPPED (user runs it); Stages 3–4 not started
+### Worktree: `goods-management` — category quota model stages 1 + 2 DEPLOYED to trovemo.com 2026-12-06 20:41 UTC (image `build-ec5134b4d`, prod schema V66, rollback tag `pre-20261206`), model switched OFF; storefront probes still to be re-run after warm-up; Stages 3–4 not started
+- **Status 2026-12-06 20:41 UTC — DEPLOYED (user ran `ship.sh` + `verify.sh`).** Master
+  `dea0dda17..847f2a647` pushed to `/opt/litemall.git`; preflight MemAvailable 5,825 MB, disk
+  32 G, schema before = 65; previous image `05604484…` (2026-11-30 21:27) tagged `pre-20261206`;
+  ONLY goods-management recreated: healthy in 15 s, Started 7.6 s, **V66 applied (now v66)**.
+  Verify: running jar == shipped, quota classes + `QuotaPerformanceService` in it, env inside the
+  container QUOTA=false TARGET=12000 BAND=0.10 FILL_MAX=5000 (floor 5.00, anchor, enrich 200
+  unchanged), all five seeded segments resolve every category id on prod (men 7/7, boys 9/9, pet,
+  home-garden, home-improvement 1/1), 0 fill rows, 25,795 on sale / 108,436 mirrored, 0 ERROR / 0
+  DEBUG lines, the three quota endpoints 401 through the admin edge, 1.54 GiB / 2 GiB (77%).
+  ⚠ verify ran seconds after the recreate, so every `/srv/**` storefront probe and `/sitemap.xml`
+  answered 503 (gateway registry warm-up; sitemap artifact empty until its first build) — NOT yet
+  re-run. NOT seen: any quota endpoint with a signed-in admin; the startup catalog refresh result
+  (CJ points were exhausted earlier that day). The model is OFF: switching it on is spec §4
+  (`LITEMALL_QUOTA_ENABLED=true` + `LITEMALL_CATALOG_TARGET=20000`, recreate, ONE nightly, trim
+  home, fill). Rollback: `bash /root/deploy-20261206-goods/rollback.sh`.
 - **Status 2026-12-06 (late night) — STAGE 2 MERGED, BUNDLE REBUILT, NOT SHIPPED (user: "go ahead.
   merge").** Master fast-forwarded to `ec5134b4d`. Jar rebuilt from a clean `git archive` of it
   (BUILD EXIT 0, sha256 `a8ca8676…`); `QuotaPerformanceService`, the quota classes and V66 found in
