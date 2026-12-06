@@ -2275,7 +2275,15 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — category quota model: stage 1 MERGED 2026-12-06 (master `5bdc01d0b`, bundle `~/litemall-deploys/goods-quota-model` PREPARED, NOT SHIPPED); stage 2 (performance report) BUILT the same day on `fix/goods-management`, NOT merged; Stages 3–4 not started
+### Worktree: `goods-management` — category quota model stages 1 + 2 MERGED 2026-12-06 (master `ec5134b4d`), model switched OFF by default; deploy bundle `~/litemall-deploys/goods-quota-model` REBUILT with both stages, NOT SHIPPED (user runs it); Stages 3–4 not started
+- **Status 2026-12-06 (late night) — STAGE 2 MERGED, BUNDLE REBUILT, NOT SHIPPED (user: "go ahead.
+  merge").** Master fast-forwarded to `ec5134b4d`. Jar rebuilt from a clean `git archive` of it
+  (BUILD EXIT 0, sha256 `a8ca8676…`); `QuotaPerformanceService`, the quota classes and V66 found in
+  it; booted alone on dev :8082 (CJ creds unset): Flyway validated 67 / nothing to apply, Started
+  48 s, `/insight/quota` and `/insight/quota/performance` 401, PDP 200; stopped. The bundle keeps
+  its name, VPS dir (`/root/deploy-20261206-goods`) and rollback tag (`pre-20261206`); image is
+  now `build-ec5134b4d`; verify.sh also probes the performance endpoint. Same V66, same aborts,
+  same advice: ship after the next nightly CJ sync is confirmed.
 - **Status 2026-12-06 (night) — STAGE 2 BUILT (user: "go ahead with stage 2").** Not merged, not
   deployed; the prepared bundle does NOT contain it. No migration, no env, no CJ call.
   `GET /srv/private/admin/insight/quota/performance?from&to&bucket=week|month` → per segment and
