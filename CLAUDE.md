@@ -1603,7 +1603,26 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets MERGED 2026-12-06 (master `4b01f6fed`), all switches OFF; deploy bundle `~/litemall-deploys/order-multi-origin` PREPARED, NOT SHIPPED (user runs it) — it also carries the never-shipped real CJ freight and REPLACES `order-real-freight`; carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets + real CJ freight DEPLOYED to trovemo.com 2026-12-06 20:47 UTC (image `build-4b01f6fed`, rollback tag `pre-20261206`), ALL THREE SWITCHES OFF; `verify.sh` passed; no CJ basket submitted since, so no evidence lines yet
+- **Status 2026-12-06 20:47 UTC — DEPLOYED (user: "go ahead and run ship.sh then verify.sh"; both ran
+  from the session).** Master `9ac03bf9e` pushed to `/opt/litemall.git`; preflight MemAvailable
+  5,164 MB, disk 32 G free; previous image `692b72e5…` (2026-11-28) tagged
+  `litemall/order:pre-20261206`; VPS checkout refreshed before the recreate; COPY-only wrap
+  `litemall/order:build-4b01f6fed` (`42194a6d…`, image jar == shipped jar); ONLY the order container
+  recreated: healthy in 20 s, Started 10.1 s, Flyway validated 66 / nothing applied, boot lines
+  "CJ dropshipping ENABLED (sandbox=false)" / "CJ multi-origin: DISABLED" / "CJ real freight:
+  DISABLED" / "CJ undeliverable baskets at submit: ALLOWED" / Stripe eur / MANUAL / "Buyer email
+  at submit: REQUIRED". `verify.sh` clean: running jar == shipped, new classes + four yml knobs in
+  the jar, env inside the container MULTI_ORIGIN=false ORIGIN_PRIORITY=DE,CN
+  REFUSE_UNDELIVERABLE=false REAL_FREIGHT=false CAP=[] (all passthroughs landed), 1 ERROR = the
+  pre-existing `/app/storage`, 0 SQL DEBUG lines, order routes 401 / storefront 200 through the
+  edge, 446 MiB / 1 GiB, freight settings and orders unchanged (last order still 11, at 402).
+  NOT seen: any `CJ basket undeliverable` or `CJ freight for user` line — no CJ basket has been
+  submitted since boot. Next, user decisions, in this order, each one `.env.prod` line + recreate:
+  `LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED=true`, then `…REFUSE_UNDELIVERABLE=true`, then
+  `…REAL_FREIGHT_ENABLED=true` (only after the storefront shipping copy is live). Rollback:
+  `bash /root/deploy-20261206-order/rollback.sh`. Still RAISED for gateway-api:
+  `handoff-gateway-api-cj-origin-deliverability.md` and `handoff-gateway-api-real-freight.md`.
 - **Status 2026-12-06 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "go ahead").**
   Master merged into the branch first (a peer's quota stage 2: goods-management + one litemall-db
   mapper), then master fast-forwarded to `4b01f6fed` (`git push . fix/order:master`; MAIN's working
