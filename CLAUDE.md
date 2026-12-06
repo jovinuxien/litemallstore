@@ -2275,7 +2275,24 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — category quota model (20,000 items, five segments): Stage 0 measured + Stage 1 BUILT 2026-12-06 on `fix/goods-management`, switched OFF by default, NOT merged, NOT deployed; Stages 2–4 not started
+### Worktree: `goods-management` — category quota model stage 1 MERGED 2026-12-06 (master `5bdc01d0b`), switched OFF by default; deploy bundle `~/litemall-deploys/goods-quota-model` PREPARED, NOT SHIPPED (user runs it); Stages 2–4 not started
+- **Status 2026-12-06 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge and
+  prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `5bdc01d0b`
+  (`git push . fix/goods-management:master`; MAIN's working tree not touched). Jar built on the
+  workstation from a clean `git archive` of that commit (JDK 21, `-pl litemall-goods-management
+  -am package`, BUILD EXIT 0; sha256 `6d413428…`); `AdminQuotaController`, `CatalogQuotaService`,
+  `QuotaAdmission` and V66 (in the nested litemall-db jar) found in it; booted alone on dev :8082
+  with CJ creds unset: Flyway validated 67 / nothing to apply (dev was already at v66), Started
+  29 s, quota endpoints 401, PDP 200; stopped. Bundle `~/litemall-deploys/goods-quota-model/`
+  (`ship.sh` + `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261206-goods`, rollback
+  tag `pre-20261206`, image `build-5bdc01d0b`). goods-management container only; **V66 applies at
+  boot**; no `.env.prod` change, so the model lands OFF. deploy.sh aborts when: 02–05 UTC, version
+  66 already in `flyway_schema_history`, `LITEMALL_QUOTA_ENABLED=true` already in `.env.prod`, or
+  the quota / catalog-target passthroughs are missing from the VPS compose file. `verify.sh`
+  prints the seeded segment rows (nodes_found must equal nodes). ⚠ `LITEMALL_CATALOG_TARGET` now
+  reaches the container: if `.env.prod` already holds a value, it takes effect at this recreate
+  (verify.sh prints it). ⚠ The startup catalog refresh (~10 min after boot) calls CJ; the daily
+  points were exhausted on 2026-12-06, so ship after the next nightly run is confirmed.
 - **Status 2026-12-06 — CATEGORY QUOTA MODEL, STAGE 1 BUILT (user-approved plan; "go ahead with
   stage 1, margin 2.5. And respect the call allowance").** Contract + as-built record + rollout:
   `litemall-goods-management/docs/spec-category-quota-model.md`. User ask (2–6 Dec): hold 20,000
