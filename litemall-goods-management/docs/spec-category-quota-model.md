@@ -1,7 +1,8 @@
 # Category quota model
 
 Status: Stage 0 (measurement) done 2026-12-06; Stage 1 (the model) built on `fix/goods-management`,
-not merged, not deployed. Stages 2–4 not started.
+merged to master `5bdc01d0b` the same day (deploy bundle prepared, not shipped). Stage 2 (the
+performance report, §3.5) built 2026-12-06 on the branch, not merged. Stages 3–4 not started.
 
 ## 1. What the user asked for (2026-12-02 … 2026-12-06)
 
@@ -142,6 +143,46 @@ errno 402 with the reason in the message. Fill and trim are **dry runs unless `d
   retirements; the existing executor takes them off sale (02:00, or `POST /insight/retire/run`).
 - `POST /reindex` → `{reindex}`.
 
+### 3.5 Stage 2 — performance per segment and period (CONTRACT for gateway-admin)
+
+`GET /srv/private/admin/insight/quota/performance?from=&to=&bucket=week|month` — dates
+`yyyy-MM-dd`, both inclusive. Defaults: `to` = today, `bucket` = week, `from` = 12 periods back.
+A week starts on Monday; a period is named by its first day; the first and last may be partial.
+Refused (errno 402): unknown bucket, `from` after `to`, a range over 800 days. Works with the
+model switched off. Read-only, no new table, no nightly job, no CJ call.
+
+```
+{from, to, bucket, periods:["2026-11-30", …],
+ segments:[{key, name, sharePct,
+            totals:{views, signedInViews, addToCart, units, revenue, grossProfit, costedUnits},
+            bestPeriod,                       // period with the most units; null if nothing sold
+            periods:[{start, views, signedInViews, addToCart, units, revenue, grossProfit, costedUnits}]}],
+ rankedByUnits:["men", …],                    // segments that sold something, most units first
+ notes:[…]}
+```
+The last entry of `segments` has key `unassigned`: products outside every segment.
+
+What each number is:
+
+- `units`, `revenue` — order lines of orders that are paid (status 201, 202, 301, 401, 402), not
+  refunded and not deleted, on the day of payment. Revenue = unit price × quantity: no freight,
+  before order-level discounts. A paid test order counts until an admin deletes it.
+- `grossProfit` — revenue minus the cost stored **today**, over sold units whose cost is captured;
+  `costedUnits` says how many. `null` when none (unknown, not zero).
+- `views`, `addToCart` — the first-party event log: only visitors who accepted tracking.
+- `signedInViews` — product pages opened while signed in (the footprint list). It overlaps with
+  `views`; the two are never added.
+- A product counts for the segment its category belongs to **today**; the title rule is not applied.
+
+Why the Stage 0 baseline showed 0 views everywhere: `litemall_product_metric_daily.views` counts
+signed-in footprints only, and almost nobody browses signed in. The report therefore reads the
+event log as well. Both sources stay small until traffic and consent grow — the report is
+directional, as Wave 26 already said of all own analytics below about 100 conversions.
+
+Tests: goods-management 784 run / 0 failures / 8 skipped. Dev: the three queries run against the
+dev database and return rows; jar booted alone, endpoint 401 without a login. Not seen: the
+response with a signed-in admin; prod data.
+
 ### 3.4 Knobs (yml placeholders + prod compose passthroughs)
 
 | Env | Default | Meaning |
@@ -170,8 +211,7 @@ behaviour (goods already on sale stay on sale).
 
 ## 5. Not built
 
-- **Stage 2** — `GET /insight/quota/performance` (views, add-to-cart, units, revenue, gross profit
-  per segment and period). Ranking does not use sales or views yet.
+- Fill and trim ranking does not use sales or views yet (the report of §3.5 only shows them).
 - **Stage 3** — sourcing targets for the new segments (they are fetched weekly, about 25 products
   a leaf, no country filter). Must be sized against the daily CJ points.
 - **gateway-admin** — a quota panel over §3.3. RAISED.

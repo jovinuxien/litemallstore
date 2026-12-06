@@ -5,6 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.linlinjava.litemall.core.util.ResponseUtil;
 import org.linlinjava.litemall.goods.application.quota.CatalogQuotaService;
+import org.linlinjava.litemall.goods.application.quota.QuotaPerformanceService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,9 +45,23 @@ public class AdminQuotaController {
     }
 
     private final CatalogQuotaService quotaService;
+    private final QuotaPerformanceService performanceService;
 
-    public AdminQuotaController(CatalogQuotaService quotaService) {
+    public AdminQuotaController(CatalogQuotaService quotaService, QuotaPerformanceService performanceService) {
         this.quotaService = quotaService;
+        this.performanceService = performanceService;
+    }
+
+    /**
+     * Views, add-to-cart, units, revenue and gross profit per segment and per week or month.
+     * Dates are {@code yyyy-MM-dd}, both inclusive; default = the last 12 periods up to today.
+     */
+    @GetMapping("/performance")
+    public Object performance(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String bucket) {
+        return toResponse(performanceService.performance(from, to, bucket, LocalDate.now()));
     }
 
     /** Cap, totals and every segment against its target. */

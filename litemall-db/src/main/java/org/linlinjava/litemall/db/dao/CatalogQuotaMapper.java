@@ -58,4 +58,16 @@ public interface CatalogQuotaMapper {
      * Decided rows are never touched. Bounded per call.
      */
     int expireStaleProposals(@Param("days") int days, @Param("limit") int limit);
+
+    /** Paid, not refunded sales by pay day and category: {@code day, categoryId, units, revenue, grossProfit, costedUnits}. */
+    List<Map<String, Object>> selectSalesByDayCategory(@Param("from") java.time.LocalDateTime from,
+                                                       @Param("to") java.time.LocalDateTime to);
+
+    /** Event-log product views and add-to-cart: {@code day, categoryId, eventType, n}. */
+    List<Map<String, Object>> selectEventsByDayCategory(@Param("from") java.time.LocalDateTime from,
+                                                        @Param("to") java.time.LocalDateTime to);
+
+    /** Signed-in product views (footprints): {@code day, categoryId, n}. */
+    List<Map<String, Object>> selectFootprintsByDayCategory(@Param("from") java.time.LocalDateTime from,
+                                                            @Param("to") java.time.LocalDateTime to);
 }

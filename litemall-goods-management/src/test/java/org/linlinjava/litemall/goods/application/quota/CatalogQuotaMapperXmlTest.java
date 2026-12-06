@@ -105,4 +105,19 @@ public class CatalogQuotaMapperXmlTest {
         assertTrue(outside.contains("g.category_id not in ( ? , ? )"), outside);
         assertTrue(outside.contains("g.category_id is null or"), outside);
     }
+
+    @Test
+    public void salesCountOnlyPaidUnrefundedUndeletedOrders() throws Exception {
+        Map<String, Object> p = new HashMap<>();
+        p.put("from", java.time.LocalDateTime.parse("2026-12-01T00:00:00"));
+        p.put("to", java.time.LocalDateTime.parse("2026-12-07T00:00:00"));
+        String sales = sql("selectSalesByDayCategory", p);
+        assertTrue(sales.contains("o.order_status in (201, 202, 301, 401, 402)"), sales);
+        assertTrue(sales.contains("o.deleted = 0"), sales);
+        assertTrue(sales.contains("coalesce(o.pay_time, o.add_time) >= ? and coalesce(o.pay_time, o.add_time) < ?"), sales);
+        String events = sql("selectEventsByDayCategory", p);
+        assertTrue(events.contains("e.event_type in ('view_item', 'add_to_cart')"), events);
+        assertTrue(events.contains("e.origin = 1"), events);
+        assertTrue(sql("selectFootprintsByDayCategory", p).contains("litemall_footprint"));
+    }
 }

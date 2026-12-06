@@ -136,4 +136,46 @@
     limit #{limit}
   </update>
 
+  <!-- Stage 2: what sold, per day and category. Paid, not refunded, not deleted orders, by pay
+       day (order day for the few paid rows that carry no pay time). Revenue is goods value (unit price x quantity; no freight, before order-level
+       discounts). Gross profit uses the cost stored TODAY and only for lines whose cost is
+       captured; costedUnits says how many units that covers. -->
+  <select id="selectSalesByDayCategory" resultType="java.util.HashMap">
+    select date(coalesce(o.pay_time, o.add_time)) as `day`, g.category_id as categoryId,
+           sum(og.`number`) as units,
+           sum(og.`number` * og.price) as revenue,
+           sum(case when coalesce(nullif(p.cost, 0), nullif(g.cost, 0)) is not null
+                    then og.`number` * (og.price - coalesce(nullif(p.cost, 0), g.cost)) end) as grossProfit,
+           sum(case when coalesce(nullif(p.cost, 0), nullif(g.cost, 0)) is not null
+                    then og.`number` else 0 end) as costedUnits
+    from litemall_order o
+    join litemall_order_goods og on og.order_id = o.id and og.deleted = 0
+    join litemall_goods g on g.id = og.goods_id
+    left join litemall_goods_product p on p.id = og.product_id
+    where o.deleted = 0 and o.order_status in (201, 202, 301, 401, 402)
+      and coalesce(o.pay_time, o.add_time) &gt;= #{from} and coalesce(o.pay_time, o.add_time) &lt; #{to}
+    group by date(coalesce(o.pay_time, o.add_time)), g.category_id
+  </select>
+
+  <!-- Product views and add-to-cart from the first-party event log (visitors who accepted
+       tracking only): {day, categoryId, eventType, n}. -->
+  <select id="selectEventsByDayCategory" resultType="java.util.HashMap">
+    select date(e.occurred_at) as `day`, g.category_id as categoryId, e.event_type as eventType,
+           count(*) as n
+    from litemall_user_event e
+    join litemall_goods g on g.id = e.goods_id
+    where e.origin = 1 and e.event_type in ('view_item', 'add_to_cart')
+      and e.occurred_at &gt;= #{from} and e.occurred_at &lt; #{to}
+    group by date(e.occurred_at), g.category_id, e.event_type
+  </select>
+
+  <!-- Product pages opened by signed-in customers (the footprint list): {day, categoryId, n}. -->
+  <select id="selectFootprintsByDayCategory" resultType="java.util.HashMap">
+    select date(f.add_time) as `day`, g.category_id as categoryId, count(*) as n
+    from litemall_footprint f
+    join litemall_goods g on g.id = f.goods_id
+    where f.add_time &gt;= #{from} and f.add_time &lt; #{to}
+    group by date(f.add_time), g.category_id
+  </select>
+
 </mapper>
