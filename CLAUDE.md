@@ -1604,6 +1604,20 @@
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
 ### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets + real CJ freight DEPLOYED to trovemo.com 2026-12-06 20:47 UTC (image `build-4b01f6fed`, rollback tag `pre-20261206`), ALL THREE SWITCHES OFF; `verify.sh` passed; no CJ basket submitted since, so no evidence lines yet
+- **NEXT TASK (saved 2026-12-06 at the user's request; nothing here is approved to run without
+  their word):** (1) read the prod evidence — `docker logs litemall-prod-order-1 2>&1 | grep -E
+  'CJ basket undeliverable|CJ freight for user|offered no logistics'`; no lines means no CJ basket
+  was submitted, not a pass. (2) Turn the switches on one at a time, `.env.prod` line + recreate
+  order, logs read in between: `LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED=true`, then
+  `LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE=true` (never before multi-origin), then
+  `LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED=true` (only once the storefront shipping copy is live).
+  (3) Storefront halves are gateway-api work: `handoff-gateway-api-cj-origin-deliverability.md`
+  and `handoff-gateway-api-real-freight.md`. (4) Unapproved order-side candidates: split shipments
+  for baskets with no shared origin; an orchestrator-level refusal test; CJ points cost of a
+  freight call. (5) Push master to the VPS bare repo and GitHub (user-side).
+- **Acceptance for (2):** after multi-origin, a `CJ origin for order` / `shipping from` line on the
+  first approved order and a CJ order created from that country; after refusal, an `Order submit
+  refused … undeliverable` line and no parked placement for that basket.
 - **Status 2026-12-06 20:47 UTC — DEPLOYED (user: "go ahead and run ship.sh then verify.sh"; both ran
   from the session).** Master `9ac03bf9e` pushed to `/opt/litemall.git`; preflight MemAvailable
   5,164 MB, disk 32 G free; previous image `692b72e5…` (2026-11-28) tagged
