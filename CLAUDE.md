@@ -1603,7 +1603,24 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets BUILT 2026-12-06 on `fix/order` (both switches OFF by default; not merged, not deployed); real CJ freight MERGED 2026-11-29 (master `17ddf84b2`), switched OFF, bundle `~/litemall-deploys/order-real-freight` PREPARED, NOT SHIPPED; carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets MERGED 2026-12-06 (master `4b01f6fed`), all switches OFF; deploy bundle `~/litemall-deploys/order-multi-origin` PREPARED, NOT SHIPPED (user runs it) — it also carries the never-shipped real CJ freight and REPLACES `order-real-freight`; carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+- **Status 2026-12-06 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "go ahead").**
+  Master merged into the branch first (a peer's quota stage 2: goods-management + one litemall-db
+  mapper), then master fast-forwarded to `4b01f6fed` (`git push . fix/order:master`; MAIN's working
+  tree not touched). Suite re-run on the merged tree: **522 run / 0 failures**. Jar built on the
+  workstation from a clean `git archive` of that commit (JDK 21, `-pl litemall-order -am package`,
+  BUILD EXIT 0; sha256 `131fe9af…`), booted alone on dev :18085 with CJ creds unset and every
+  switch at its default: Started 28.3 s, Flyway validated 67, boot lines "CJ multi-origin:
+  DISABLED" / "CJ real freight: DISABLED" / "CJ undeliverable baskets at submit: ALLOWED", 0
+  ERRORs, health 200, freight-quote 401; stopped. Bundle `~/litemall-deploys/order-multi-origin/`
+  (`ship.sh` + `vps/{deploy,verify,rollback}.sh`, VPS dir `/root/deploy-20261206-order`, rollback
+  tag `pre-20261206`, image `build-4b01f6fed`). Order container only; no migration, no `.env.prod`
+  change; deploy.sh aborts unless the VPS compose file has all four passthroughs
+  (`…REAL_FREIGHT_ENABLED`, `…MULTI_ORIGIN_ENABLED`, `…ORIGIN_PRIORITY`, `…REFUSE_UNDELIVERABLE`),
+  and under 5 G of free disk. `verify.sh` ends with the `CJ basket undeliverable` and `CJ freight
+  for user` log lines and the order in which to turn the switches on (multi-origin, then refusal,
+  then real freight). This jar supersedes `order-real-freight`; never ship that or any older order
+  bundle after it.
 - **Status 2026-12-06 — MULTI-ORIGIN + UNDELIVERABLE REFUSAL BUILT (user approved the plan the
   same day: refuse CJ baskets that cannot be delivered; every warehouse origin allowed, Germany
   first for speed, else China, else any other stocked warehouse).** Not merged, not deployed. No
