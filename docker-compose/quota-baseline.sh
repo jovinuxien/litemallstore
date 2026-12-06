@@ -20,13 +20,20 @@ sql() {
     <<<"START TRANSACTION READ ONLY; $1; COMMIT;"
 }
 
-# One row per CJ good with its segment. Boys' clothing is a sub-group of "Toys, Kids & Babies",
-# not a top-level category, so the segment is decided on all three category levels.
+# One row per CJ good with its segment. "Men's" means everything for men (clothing, shoes, bags,
+# watches, men's jewellery, swimwear) and "boys'" likewise, so both segments span several
+# top-level categories and are decided on all three category levels. Unisex children's leaves
+# are counted on their own line so they can be added to boys' or left out.
 SEG="
   SELECT g.id, g.cj_pid, g.name, g.is_on_sale, g.retail_price, g.cost,
     CASE
-      WHEN c1.name = 'Men''s Clothing' THEN '1 men'
-      WHEN c2.name = 'Boys Clothing' OR c3.name = 'Boys Shoes' THEN '2 boys'
+      WHEN c1.name = 'Men''s Clothing'
+        OR c2.name IN ('Men''s Shoes', 'Men''s Watches')
+        OR (c2.name = 'Men''s Luggage & Bags' AND c3.name <> 'Girls Bags')
+        OR c3.name IN ('Men''s Cuff Links', 'Men''s Fine Jewelry', 'Men''s Swimwear') THEN '1 men'
+      WHEN c2.name = 'Boys Clothing' OR c3.name IN ('Boys Shoes', 'Boys Bags') THEN '2 boys'
+      WHEN c3.name IN ('Children''s Shoes', 'School Bags', 'Kids Wallets', 'Children''s Watches',
+                       'Children''s Swimwear') THEN '2b kids-unisex'
       WHEN c1.name = 'Pet Supplies' THEN '3 pet'
       WHEN c1.name = 'Home, Garden & Furniture' THEN '4 home-garden'
       WHEN c1.name = 'Home Improvement' THEN '5 home-improvement'
@@ -77,7 +84,7 @@ sql "SELECT s.seg, cp.product_type, COUNT(*) AS n, SUM(s.is_on_sale) AS on_sale
 echo "== 6. boys' segment: titles that name girls (candidates to exclude)"
 sql "SELECT COUNT(*) AS boys_goods, SUM(LOWER(name) REGEXP 'girl') AS title_says_girl,
        SUM(LOWER(name) REGEXP 'girl' AND LOWER(name) NOT REGEXP 'boy') AS girl_without_boy
-     FROM ($SEG) s WHERE seg = '2 boys'"
+     FROM ($SEG) s WHERE seg IN ('2 boys', '2b kids-unisex')"
 
 echo "== 7. demand per segment, last 30 and 90 days (daily metric rows)"
 sql "SELECT s.seg,
