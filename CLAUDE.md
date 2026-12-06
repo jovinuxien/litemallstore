@@ -1603,7 +1603,44 @@
 >   (order `LitemallGoodsFacadeImpl` maps `onSale`; missing field ⇒ true).
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
-### Worktree: `order` — landed cost step 1 (real CJ freight) MERGED 2026-11-29 (master `17ddf84b2`), switched OFF by default; deploy bundle `~/litemall-deploys/order-real-freight` PREPARED, NOT SHIPPED (user runs it); carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets BUILT 2026-12-06 on `fix/order` (both switches OFF by default; not merged, not deployed); real CJ freight MERGED 2026-11-29 (master `17ddf84b2`), switched OFF, bundle `~/litemall-deploys/order-real-freight` PREPARED, NOT SHIPPED; carrier label + number wait live since 2026-11-28, its `verify.sh` still NOT run
+- **Status 2026-12-06 — MULTI-ORIGIN + UNDELIVERABLE REFUSAL BUILT (user approved the plan the
+  same day: refuse CJ baskets that cannot be delivered; every warehouse origin allowed, Germany
+  first for speed, else China, else any other stocked warehouse).** Not merged, not deployed. No
+  migration, no core/db change. Master merged in first.
+  `CjOriginSelector` picks ONE ship-from country per basket: candidates = countries where every
+  line has the quantity in stock (CJ live `queryByVid`, now exposed per country by
+  `CjStockFacade.warehouseStock`), ordered by `LITEMALL_ORDER_CJ_ORIGIN_PRIORITY` (default
+  `DE,CN`) then the rest, the default origin always tried, at most three freight quotes per
+  basket; first origin with a courier wins. `CjFreightQuoteService.plan` caches the result
+  (15 min) behind the chooser, the charged freight and the submit check. `CjDeliverabilityGuard`
+  (orchestrator pre-check zone) refuses with a 422 only when CJ ANSWERED every question and no
+  origin has a courier; an unanswered call or unknown stock never refuses. Placement
+  (`CjFulfillmentService.chooseOrigin`) re-chooses from live stock, prefers an origin still
+  offering the customer's courier, sends it as `fromCountryCode` and writes a timeline hop; if
+  nothing is deliverable it places from the default origin and CJ decides, as before.
+  Switches (yml placeholders + prod compose passthroughs), both default false = today's
+  China-only behaviour: `LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED`,
+  `LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE` (off logs `CJ basket undeliverable for user N to CC
+  (… refusal off; on would refuse)`). ⚠ Turn multi-origin on BEFORE refusal, or products held
+  only outside China are refused too. Additive payload fields `cjDeliverable` / `cjOrigin` on
+  `POST /srv/order/freight-quote` and `GET /srv/cart/checkout`.
+  Suite **522 run / 0 failures** (+31: `CjOriginSelectorTest` 16, `CjDeliverabilityGuardTest` 7,
+  `CjStockFacadeImplTest` 3, facade 3, fulfilment 2). Dev boot alone on :18085 with CJ creds
+  unset and all three knobs set by env: Started 26.1 s, Flyway validated 67 (schema 66), boot
+  lines "CJ multi-origin: ENABLED … priority [DE, ES, CN]" and "CJ undeliverable baskets at
+  submit: REFUSED" (env binding proven), 0 ERRORs, health 200, freight-quote 401; stopped.
+  NOT proven: any non-China quote, refusal or placement against live CJ; the refusal has no
+  orchestrator-level test (guard and selector are tested at their own seams). Known limits: one
+  basket = one origin, so lines with no shared deliverable origin are refused with "order them
+  separately" (no split shipments); lanes are CJ's (Nov probe: US/GB/CA stock has no courier to
+  SE/DE/DK/FR, German stock ships within Germany only), so refusals remain; Germany is chosen
+  for speed even where China is cheaper; up to three freight calls (1.1 s each) per uncached
+  basket, CJ points cost unmeasured. RAISED for gateway-api:
+  `litemall-order/docs/handoff-gateway-api-cj-origin-deliverability.md` (supersedes Wave 28
+  §3.2). This jar will supersede `order-real-freight`.
+  Next: user says merge → one bundle (order container only, all switches off) → read the
+  "would refuse" lines → `MULTI_ORIGIN_ENABLED=true`, then `REFUSE_UNDELIVERABLE=true`.
 - **Status 2026-11-29 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge and
   prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `17ddf84b2`
   (`git push . fix/order:master`; MAIN's working tree not touched). Jar built on the workstation

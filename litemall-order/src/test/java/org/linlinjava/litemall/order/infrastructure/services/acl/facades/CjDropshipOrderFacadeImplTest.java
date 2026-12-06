@@ -93,6 +93,67 @@ class CjDropshipOrderFacadeImplTest {
         return captor.getValue();
     }
 
+    private static org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateResponse freight(
+            boolean result, String... couriers) {
+        var response = new org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateResponse();
+        response.setResult(result);
+        java.util.List<org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateResponse.Option> data =
+                new java.util.ArrayList<>();
+        for (String courier : couriers) {
+            var option = new org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateResponse.Option();
+            option.setLogisticName(courier);
+            option.setLogisticPrice(new BigDecimal("7.00"));
+            data.add(option);
+        }
+        response.setData(data);
+        return response;
+    }
+
+    @org.junit.jupiter.api.Test
+    void placementWithAnOrigin_quotesAndPlacesFromThatCountry() {
+        ArgumentCaptor<org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateRequest> quoted =
+                ArgumentCaptor.forClass(org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateRequest.class);
+        when(cjOrderFeignClient.freightCalculate(eq("tok"), quoted.capture())).thenReturn(freight(true, "DHL DE"));
+        CjOrderPlacement placement = pricedPlacement();
+        placement.setOriginCountryCode("de");
+
+        CjCreateOrderRequest request = capturePlacement(facade(), placement);
+
+        org.assertj.core.api.Assertions.assertThat(quoted.getValue().getStartCountryCode()).isEqualTo("DE");
+        org.assertj.core.api.Assertions.assertThat(request.getFromCountryCode()).isEqualTo("DE");
+        org.assertj.core.api.Assertions.assertThat(request.getLogisticName()).isEqualTo("DHL DE");
+    }
+
+    @org.junit.jupiter.api.Test
+    void placementWithoutAnOrigin_staysOnTheConfiguredDefault() {
+        ArgumentCaptor<org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateRequest> quoted =
+                ArgumentCaptor.forClass(org.linlinjava.litemall.order.infrastructure.services.feignclients.cj.dto.CjFreightCalculateRequest.class);
+        when(cjOrderFeignClient.freightCalculate(eq("tok"), quoted.capture())).thenReturn(freight(true, "CJPacket Ordinary"));
+
+        CjCreateOrderRequest request = capturePlacement(facade(), pricedPlacement());
+
+        org.assertj.core.api.Assertions.assertThat(quoted.getValue().getStartCountryCode()).isEqualTo("CN");
+        org.assertj.core.api.Assertions.assertThat(request.getFromCountryCode()).isEqualTo("CN");
+    }
+
+    @org.junit.jupiter.api.Test
+    void quoteFrom_tellsAnAnsweredEmptyLaneFromAFailedCall() {
+        var lines = List.of(CjOrderPlacement.Line.builder().vid("VID-9").quantity(1).build());
+        when(cjOrderFeignClient.freightCalculate(eq("tok"), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(freight(true))                       // answered, no courier
+                .thenReturn(freight(false))                      // CJ refused the call
+                .thenThrow(new IllegalStateException("timeout")); // transport failure
+
+        var noLane = facade().quoteLogisticsFrom("US", "SE", lines);
+        var refused = facade().quoteLogisticsFrom("US", "SE", lines);
+        var failed = facade().quoteLogisticsFrom("US", "SE", lines);
+
+        org.assertj.core.api.Assertions.assertThat(noLane.answered()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(noLane.options()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(refused.answered()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(failed.answered()).isFalse();
+    }
+
     @org.junit.jupiter.api.Test
     void accountWithoutEmail_sendsTheStoreFallback_andLogsIt() {
         try (org.linlinjava.litemall.order.testsupport.CapturedLogs logs =

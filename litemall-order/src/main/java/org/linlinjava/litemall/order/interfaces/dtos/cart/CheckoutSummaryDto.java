@@ -33,6 +33,17 @@ public class CheckoutSummaryDto {
     /** The amount that will actually be charged. */
     private BigDecimal actualPrice;
     private List<CheckoutLineDto> checkedGoodsList;
+    /**
+     * CJ baskets only (2026-12-06, additive). {@code cjDeliverable}: false = CJ positively
+     * cannot deliver this basket to the destination country (submit refuses it when the
+     * refusal switch is on); true = a courier exists; null = not known / not a CJ basket /
+     * no country yet. {@code cjOrigin}: the warehouse country the basket ships from when
+     * deliverable. Both omitted from the JSON when null.
+     */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Boolean cjDeliverable;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String cjOrigin;
     // NOTE: cartApi.ts's CheckoutSummary also declares availableCouponLength. It is not
     // served here: promotion's facade exposes no "list usable coupons" operation (only
     // findUsableCoupon for a specific one), and the SPA already fetches the list directly

@@ -36,6 +36,12 @@ public class CjOrderPlacement {
     private String preferredLogisticName;
 
     /**
+     * CJ warehouse country this order ships from, chosen by {@code CjOriginSelector}
+     * (multi-origin). Null/blank ⇒ the facade's configured default origin.
+     */
+    private String originCountryCode;
+
+    /**
      * Store order amount to declare to CJ, in STORE currency (EUR), or null when unknown.
      * Filled by {@code CjFulfillmentService} as the goods value the customer actually paid
      * ({@code actualPrice − freightPrice − taxPrice}; coupon/group-buy/integral discounts

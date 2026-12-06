@@ -145,6 +145,10 @@ public class LitemallOrderOrchestratorService {
     @Autowired(required = false)
     private org.linlinjava.litemall.order.application.internal.BuyerEmailGuard buyerEmailGuard;
 
+    /** Optional for the same reason as the email guard: several unit tests build this class by hand. */
+    @Autowired(required = false)
+    private org.linlinjava.litemall.order.application.internal.cj.CjDeliverabilityGuard cjDeliverabilityGuard;
+
     // Wallet vertical (absorbed from litemall-wallet-service). Used to debit the
     // user's wallet when PaymentMethod.WALLET is selected — mirrors how groupon
     // flows through grouponServiceLayer.
@@ -308,6 +312,19 @@ public class LitemallOrderOrchestratorService {
                         && !org.springframework.util.StringUtils.hasText(defaultShipToCountryCode)) {
                     return LitemallOrderOperationResult.submitFailed(
                             "A destination country is required for these items — please re-select your shipping address.");
+                }
+                // No CJ warehouse holding these goods has a courier to the address: placement
+                // would be refused AFTER payment. Refuse here instead (switch-gated; an
+                // unanswered CJ call never refuses).
+                if (cjDeliverabilityGuard != null) {
+                    java.util.Optional<String> undeliverable = cjDeliverabilityGuard.refusalFor(
+                            command.getUserId(),
+                            org.springframework.util.StringUtils.hasText(command.getCountryCode())
+                                    ? command.getCountryCode() : defaultShipToCountryCode,
+                            checkedItems);
+                    if (undeliverable.isPresent()) {
+                        return LitemallOrderOperationResult.submitFailed(undeliverable.get());
+                    }
                 }
             }
         } catch (LitemallOrderServiceException e) {

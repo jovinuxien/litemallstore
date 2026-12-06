@@ -115,6 +115,18 @@ public class CheckoutSummaryService {
         // charged amount from one place if that ever changes.
         dto.setActualPrice(orderTotal);
         dto.setCheckedGoodsList(checked.stream().map(CheckoutSummaryService::toLine).collect(Collectors.toList()));
+        // Same cached plan submit's deliverability check reads, so the preview and the
+        // refusal cannot disagree.
+        if (!checked.isEmpty() && countryCode != null && !countryCode.isBlank()
+                && LitemallOrderAggregate.SOURCE_CJ.equals(safeSource(checked))) {
+            var plan = cjFreightQuoteService.plan(countryCode, quoteItems(checked));
+            if (plan != null && plan.deliverable()) {
+                dto.setCjDeliverable(Boolean.TRUE);
+                dto.setCjOrigin(plan.origin());
+            } else if (plan != null && plan.undeliverable()) {
+                dto.setCjDeliverable(Boolean.FALSE);
+            }
+        }
         return dto;
     }
 

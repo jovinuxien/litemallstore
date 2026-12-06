@@ -5,6 +5,7 @@ import org.linlinjava.litemall.order.application.util.exception.cj.LitemallCjOrd
 import org.linlinjava.litemall.order.application.util.exception.cj.LitemallCjRetryableException;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjBalance;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsOption;
+import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsQuote;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjOrderPlacement;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjOrderResult;
 import org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjOrderSnapshot;
@@ -107,10 +108,18 @@ public class CjDropshipOrderFacadeImpl implements CjDropshipOrderFacade {
             // product/destination combination (else code 1605001) — resolve it live, falling
             // back to the configured default only when the freight call itself fails. The
             // customer's checkout pick (V52) leads the selection while CJ still offers it.
-            List<CjLogisticsOption> options = fetchLogisticsOptions(token, placement.getCountryCode(), products);
+            // Ship-from country: the one the origin selector chose for this order (multi-origin),
+            // else the configured default — the pre-existing behaviour.
+            String origin = originOf(placement);
+            List<CjLogisticsOption> options =
+                    fetchLogisticsOptions(token, origin, placement.getCountryCode(), products).options();
             CjLogisticsOption option = chooseLogistics(options, placement.getPreferredLogisticName());
             String logistic = option != null ? option.getLogisticName() : logisticName;
-            CjCreateOrderRequest request = toRequest(placement, products, logistic);
+            CjCreateOrderRequest request = toRequest(placement, products, logistic, origin);
+            if (!fromCountryCode.equalsIgnoreCase(origin)) {
+                log.info("CJ placement {}: shipping from {} (default origin {}), courier '{}'",
+                        placement.getOrderNumber(), origin, fromCountryCode, logistic);
+            }
             logDeclaredAmount(placement, request);
             response = cjOrderFeignClient.createOrderV2(token, request);
             placedLogistic = logistic;
@@ -200,19 +209,37 @@ public class CjDropshipOrderFacadeImpl implements CjDropshipOrderFacade {
 
     @Override
     public List<CjLogisticsOption> quoteLogisticsOptions(String endCountryCode, List<CjOrderPlacement.Line> lines) {
+        return quoteLogisticsFrom(fromCountryCode, endCountryCode, lines).options();
+    }
+
+    @Override
+    public CjLogisticsQuote quoteLogisticsFrom(String startCountryCode, String endCountryCode,
+                                               List<CjOrderPlacement.Line> lines) {
         if (endCountryCode == null || endCountryCode.isBlank() || lines == null || lines.isEmpty()) {
-            return List.of();
+            return CjLogisticsQuote.unknown();
         }
+        String origin = org.springframework.util.StringUtils.hasText(startCountryCode)
+                ? startCountryCode.trim().toUpperCase(java.util.Locale.ROOT) : fromCountryCode;
         try {
             String token = cjTokenService.getValidToken();
             List<CjOrderProduct> products = lines.stream()
                     .map(l -> new CjOrderProduct(l.getVid(), l.getQuantity()))
                     .collect(Collectors.toList());
-            return fetchLogisticsOptions(token, endCountryCode, products);
+            return fetchLogisticsOptions(token, origin, endCountryCode, products);
         } catch (RuntimeException e) {
-            log.warn("CJ logistics quote failed for {}->{}: {}", fromCountryCode, endCountryCode, e.getMessage());
-            return List.of();
+            log.warn("CJ logistics quote failed for {}->{}: {}", origin, endCountryCode, e.getMessage());
+            return CjLogisticsQuote.unknown();
         }
+    }
+
+    @Override
+    public String defaultOriginCountryCode() {
+        return fromCountryCode;
+    }
+
+    private String originOf(CjOrderPlacement placement) {
+        return org.springframework.util.StringUtils.hasText(placement.getOriginCountryCode())
+                ? placement.getOriginCountryCode().trim().toUpperCase(java.util.Locale.ROOT) : fromCountryCode;
     }
 
     /**
@@ -251,29 +278,32 @@ public class CjDropshipOrderFacadeImpl implements CjDropshipOrderFacade {
      * list — placement falls back to the configured default name and lets createOrder
      * be the arbiter.
      */
-    private List<CjLogisticsOption> fetchLogisticsOptions(String token, String endCountryCode, List<CjOrderProduct> products) {
+    private CjLogisticsQuote fetchLogisticsOptions(String token, String origin, String endCountryCode,
+                                                   List<CjOrderProduct> products) {
         try {
             CjFreightCalculateResponse freight = cjOrderFeignClient.freightCalculate(token,
                     CjFreightCalculateRequest.builder()
-                            .startCountryCode(fromCountryCode)
+                            .startCountryCode(origin)
                             .endCountryCode(endCountryCode)
                             .products(products)
                             .build());
+            // "Answered" = CJ's own success flag. An accepted call with no rows is the fact
+            // "no courier on this lane"; a refused or failed call says nothing about the lane.
+            boolean answered = freight != null && (freight.isResult() || freight.getCode() == 200);
             List<CjFreightCalculateResponse.Option> options =
-                    freight != null && (freight.isResult() || freight.getCode() == 200) && freight.getData() != null
-                            ? freight.getData() : List.of();
+                    answered && freight.getData() != null ? freight.getData() : List.of();
             if (options.isEmpty()) {
                 log.warn("CJ freightCalculate offered no logistics for {}->{} ({}); using configured default '{}'",
-                        fromCountryCode, endCountryCode,
+                        origin, endCountryCode,
                         freight == null ? "null response" : freight.getMessage(), logisticName);
             }
-            return options.stream()
+            return new CjLogisticsQuote(answered, options.stream()
                     .filter(o -> o.getLogisticName() != null && !o.getLogisticName().isBlank())
                     .map(CjDropshipOrderFacadeImpl::toOption)
-                    .collect(Collectors.toList());
+                    .collect(Collectors.toList()));
         } catch (RuntimeException e) {
             log.warn("CJ freightCalculate failed for {}->{}; using configured default '{}': {}",
-                    fromCountryCode, endCountryCode, logisticName, e.getMessage());
+                    origin, endCountryCode, logisticName, e.getMessage());
         } finally {
             // CJ's API is rate-limited (~1 QPS account-wide); pace the follow-up call
             // (createOrder, or the next quote) so the freight call doesn't earn it a 429.
@@ -283,7 +313,7 @@ public class CjDropshipOrderFacadeImpl implements CjDropshipOrderFacade {
                 Thread.currentThread().interrupt();
             }
         }
-        return List.of();
+        return CjLogisticsQuote.unknown();
     }
 
     private static CjLogisticsOption toOption(CjFreightCalculateResponse.Option o) {
@@ -304,10 +334,11 @@ public class CjDropshipOrderFacadeImpl implements CjDropshipOrderFacade {
         return customerEmailFallback;
     }
 
-    private CjCreateOrderRequest toRequest(CjOrderPlacement p, List<CjOrderProduct> products, String logistic) {
+    private CjCreateOrderRequest toRequest(CjOrderPlacement p, List<CjOrderProduct> products, String logistic,
+                                           String origin) {
         return CjCreateOrderRequest.builder()
                 .orderNumber(p.getOrderNumber())
-                .fromCountryCode(fromCountryCode)
+                .fromCountryCode(origin)
                 .logisticName(logistic)
                 .shippingCustomerName(p.getCustomerName())
                 .shippingPhone(p.getPhone())

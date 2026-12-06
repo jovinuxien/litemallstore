@@ -107,6 +107,8 @@ public class LitemallOrderRestController {
 
         FreightQuoteDtoResponse.CjInfo cjInfo = null;
         String cjNote = null;
+        Boolean cjDeliverable = null;
+        String cjOrigin = null;
         java.math.BigDecimal cjCharged = null;
         if (cjRequested) {
             List<CjFreightQuoteService.QuoteItem> quoteItems = request.getCjItems().stream()
@@ -137,9 +139,18 @@ public class LitemallOrderRestController {
             } else {
                 cjNote = "Logistics estimate unavailable right now";
             }
+            var plan = cjFreightQuoteService.plan(request.getCountryCode(), quoteItems);
+            if (plan != null && plan.deliverable()) {
+                cjDeliverable = Boolean.TRUE;
+                cjOrigin = plan.origin();
+            } else if (plan != null && plan.undeliverable()) {
+                cjDeliverable = Boolean.FALSE;
+                cjNote = "We can't deliver these items to this country yet";
+            }
         }
         return ApiResponse.ok(FreightQuoteDtoResponse.fromQuote(
-                freightQuote, cjCharged, SystemConfig.getFreightLimit(), cjInfo, cjNote));
+                freightQuote, cjCharged, SystemConfig.getFreightLimit(), cjInfo, cjNote)
+                .withCjDelivery(cjDeliverable, cjOrigin));
     }
 
     /**

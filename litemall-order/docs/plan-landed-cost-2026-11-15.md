@@ -1,5 +1,19 @@
 # Plan — landed cost: stop selling orders that lose money (2026-11-15)
 
+Status 2026-12-06: **"STOP SELLING WHAT CANNOT BE DELIVERED" BUILT on `fix/order`, both switches
+OFF by default, not merged, not deployed** (user approved the same day: refuse undeliverable CJ
+baskets; all warehouse origins allowed, Germany first, else China, else any other stocked
+warehouse). `CjOriginSelector` picks ONE ship-from country per basket from CJ's live per-warehouse
+stock + a freight quote per candidate (at most three); `CjFreightQuoteService.plan` caches it
+behind the chooser, the charged freight and the submit check; `CjDeliverabilityGuard` refuses at
+submit only when CJ answered everything and no origin has a courier; placement re-chooses the
+origin from live stock and sends it as `fromCountryCode`. Knobs
+`LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED` (false), `LITEMALL_ORDER_CJ_ORIGIN_PRIORITY` (`DE,CN`),
+`LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE` (false; off logs "on would refuse"). Storefront contract:
+`handoff-gateway-api-cj-origin-deliverability.md`. Suite 522 run / 0 failures. Not proven: any
+non-China quote or placement against live CJ. Not built: split shipments (a basket with no shared
+deliverable origin is refused with "order them separately").
+
 Status: **STEP 1 BUILT 2026-11-29 on `fix/order`, SWITCHED OFF by default, not merged, not
 deployed** (user approved: larger-of rule, free shipping capped at the flat fee, switch off
 first). One rule, `CjFreightQuoteService.chargedFreight`, behind preview, freight-quote and

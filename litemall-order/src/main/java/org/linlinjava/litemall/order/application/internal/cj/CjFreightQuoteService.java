@@ -45,7 +45,9 @@ public class CjFreightQuoteService {
      * non-positive rate falls back to identity (fail-safe: never zero or negate freight).
      */
     private final BigDecimal fxUsdEur;
-    private final Cache<String, List<CjLogisticsOption>> cache = Caffeine.newBuilder()
+    /** Picks the ship-from country (and with it the courier list) for a basket. */
+    private final CjOriginSelector originSelector;
+    private final Cache<String, CjOriginSelector.OriginPlan> cache = Caffeine.newBuilder()
             .maximumSize(500)
             .expireAfterWrite(Duration.ofMinutes(15))
             .build();
@@ -69,13 +71,22 @@ public class CjFreightQuoteService {
         this(cjOrderFacade, lineResolver, fxUsdEur, false, null);
     }
 
+    /** Single origin (multi-origin off) — the pre-existing behaviour. */
+    public CjFreightQuoteService(CjDropshipOrderFacade cjOrderFacade, CjOrderLineResolver lineResolver,
+                                 BigDecimal fxUsdEur, boolean realFreightEnabled, String freeShippingCap) {
+        this(cjOrderFacade, lineResolver, CjOriginSelector.singleOrigin(cjOrderFacade), fxUsdEur,
+                realFreightEnabled, freeShippingCap);
+    }
+
     @Autowired
     public CjFreightQuoteService(CjDropshipOrderFacade cjOrderFacade, CjOrderLineResolver lineResolver,
+                                 CjOriginSelector originSelector,
                                  @Value("${litemall.order.fx-usd-eur:1.0}") BigDecimal fxUsdEur,
                                  @Value("${litemall.order.cj.real-freight-enabled:false}") boolean realFreightEnabled,
                                  @Value("${litemall.order.cj.free-shipping-cap:}") String freeShippingCap) {
         this.cjOrderFacade = cjOrderFacade;
         this.lineResolver = lineResolver;
+        this.originSelector = originSelector;
         if (fxUsdEur == null || fxUsdEur.signum() <= 0) {
             log.warn("litemall.order.fx-usd-eur={} is not a positive rate — using identity 1.0", fxUsdEur);
             this.fxUsdEur = BigDecimal.ONE;
@@ -116,18 +127,31 @@ public class CjFreightQuoteService {
      * lane returns an empty list.
      */
     public List<CjLogisticsOption> options(String countryCode, List<QuoteItem> items) {
+        return plan(countryCode, items).options();
+    }
+
+    private static final CjOriginSelector.OriginPlan NO_PLAN = new CjOriginSelector.OriginPlan(
+            CjOriginSelector.Verdict.UNKNOWN, null, List.of(), false, List.of());
+
+    /**
+     * Where this basket ships from, the couriers offered from there (store currency), and
+     * whether CJ can deliver it at all — the ONE answer behind the chooser, the charged
+     * freight and the submit-time deliverability check, so they cannot disagree. Cached with
+     * the courier list (15 min). Never throws; anything unresolvable is {@code UNKNOWN}.
+     */
+    public CjOriginSelector.OriginPlan plan(String countryCode, List<QuoteItem> items) {
         if (countryCode == null || countryCode.isBlank() || items == null || items.isEmpty()) {
-            return List.of();
+            return NO_PLAN;
         }
         List<CjOrderPlacement.Line> lines;
         try {
             lines = resolveLines(items);
         } catch (LitemallCjOrderException e) {
             log.warn("CJ freight quote skipped — line resolution failed: {}", e.getMessage());
-            return List.of();
+            return NO_PLAN;
         }
         if (lines.isEmpty()) {
-            return List.of();
+            return NO_PLAN;
         }
         String key = countryCode.trim().toUpperCase() + "|" + lines.stream()
                 .map(l -> l.getVid() + ":" + l.getQuantity())
@@ -136,8 +160,10 @@ public class CjFreightQuoteService {
         // Caffeine serializes concurrent loads per key; negative results are cached too so a lane
         // CJ offers nothing for doesn't hammer the quota on every checkout re-render. Cached
         // values are already currency-converted (the rate is fixed for the process lifetime).
-        return cache.get(key, k -> convert(
-                cjOrderFacade.quoteLogisticsOptions(countryCode.trim().toUpperCase(), lines)));
+        return cache.get(key, k -> {
+            CjOriginSelector.OriginPlan plan = originSelector.plan(countryCode.trim().toUpperCase(), lines, null);
+            return plan.withOptions(convert(plan.options()));
+        });
     }
 
     /**
