@@ -60,6 +60,16 @@ public class CjFulfillmentService {
     private final CjOpsNotifier opsNotifier;
     /** Deployment-market fallback destination country when the order carries none. */
     private final String defaultShipToCountryCode;
+    /**
+     * Chooses the ship-from warehouse country at placement (multi-origin). Field-injected and
+     * optional: absent or switched off ⇒ the facade's default origin, as before.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CjOriginSelector originSelector;
+
+    void setOriginSelector(CjOriginSelector originSelector) {
+        this.originSelector = originSelector;
+    }
 
     public CjFulfillmentService(CjDropshipOrderFacade cjOrderFacade,
                                 CjOrderLineResolver lineResolver,
@@ -113,8 +123,11 @@ public class CjFulfillmentService {
                         .build())
                 .collect(Collectors.toList());
 
+        String origin = chooseOrigin(order, countryCode, lines);
+
         CjOrderPlacement placement = CjOrderPlacement.builder()
                 .orderNumber(order.getOrderSn()) // CJ-side idempotency key
+                .originCountryCode(origin)
                 .customerName(order.getConsignee())
                 .phone(order.getMobile())
                 .email(customerEmailOf(order))
@@ -146,7 +159,42 @@ public class CjFulfillmentService {
         log.info("CJ fulfillment placed for order {} (sn {}): cjOrderId={}, cjOrderNum={}, logistic={}",
                 order.getOrderId().getId(), order.getOrderSn(),
                 result.getCjOrderId(), result.getCjOrderNum(), result.getLogisticName());
+        if (origin != null) {
+            try {
+                recordCjHop(order, "Placed at CJ from warehouse country " + origin
+                        + (StringUtils.hasText(result.getLogisticName()) ? " via " + result.getLogisticName() : ""));
+            } catch (RuntimeException e) {
+                log.warn("could not record the CJ origin hop for order {}: {}", order.getOrderSn(), e.getMessage());
+            }
+        }
         return result;
+    }
+
+    /**
+     * Multi-origin: the warehouse country this order ships from, chosen from LIVE stock at
+     * placement time (an approval can come days after checkout) and preferring an origin that
+     * still offers the customer's courier. Null ⇒ the facade's default origin: switch off,
+     * selector absent, or no deliverable origin found — in that last case CJ stays the
+     * arbiter and its refusal parks the order with CJ's own reason, as before.
+     */
+    private String chooseOrigin(LitemallOrderAggregate order, String countryCode, List<CjOrderPlacement.Line> lines) {
+        if (originSelector == null || !originSelector.isMultiOriginEnabled()) {
+            return null;
+        }
+        try {
+            CjOriginSelector.OriginPlan plan = originSelector.plan(countryCode, lines, order.getCjLogisticName());
+            if (plan.deliverable()) {
+                log.info("CJ origin for order {} to {}: {} (tried {})",
+                        order.getOrderSn(), countryCode, plan.origin(), plan.tried());
+                return plan.origin();
+            }
+            log.warn("CJ origin for order {} to {}: {} after trying {} — placing from the default origin, CJ decides",
+                    order.getOrderSn(), countryCode, plan.verdict(), plan.tried());
+        } catch (RuntimeException e) {
+            log.warn("CJ origin selection failed for order {}; placing from the default origin: {}",
+                    order.getOrderSn(), e.getMessage());
+        }
+        return null;
     }
 
     /**

@@ -11,7 +11,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -36,7 +39,7 @@ public class CjStockFacadeImpl implements CjStockFacade {
     private final CjTokenService cjTokenService;
     /** CJ ship-from warehouse country — the warehouse whose stock placement will draw on. */
     private final String fromCountryCode;
-    private final Cache<String, Optional<Integer>> cache = Caffeine.newBuilder()
+    private final Cache<String, Optional<Map<String, Integer>>> cache = Caffeine.newBuilder()
             .maximumSize(2000)
             .expireAfterWrite(Duration.ofSeconds(60))
             .build();
@@ -53,10 +56,18 @@ public class CjStockFacadeImpl implements CjStockFacade {
         if (vid == null || vid.isBlank()) {
             return Optional.empty();
         }
+        return cache.get(vid.trim(), this::query).map(this::pickWarehouseStock);
+    }
+
+    @Override
+    public Optional<Map<String, Integer>> warehouseStock(String vid) {
+        if (vid == null || vid.isBlank()) {
+            return Optional.empty();
+        }
         return cache.get(vid.trim(), this::query);
     }
 
-    private Optional<Integer> query(String vid) {
+    private Optional<Map<String, Integer>> query(String vid) {
         try {
             String token = cjTokenService.getValidToken();
             CjStockQueryResponse response = stockFeignClient.queryByVid(token, vid);
@@ -72,27 +83,32 @@ public class CjStockFacadeImpl implements CjStockFacade {
                         + "(factory-fulfilled listings carry none)", vid);
                 return Optional.empty();
             }
-            return Optional.of(pickWarehouseStock(warehouses));
+            return Optional.of(byCountry(warehouses));
         } catch (RuntimeException e) {
             log.warn("CJ stock query failed for vid {}; treating as unknown: {}", vid, e.getMessage());
             return Optional.empty();
         }
     }
 
-    private int pickWarehouseStock(List<CjStockQueryResponse.WarehouseStock> warehouses) {
-        int bestAnywhere = 0;
-        Integer bestFromCountry = null;
+    /** Country (upper case; "" when CJ names none) → best single-warehouse quantity, CJ's order kept. */
+    private static Map<String, Integer> byCountry(List<CjStockQueryResponse.WarehouseStock> warehouses) {
+        Map<String, Integer> out = new LinkedHashMap<>();
         for (CjStockQueryResponse.WarehouseStock w : warehouses) {
             if (w == null) {
                 continue;
             }
-            int total = warehouseTotal(w);
-            bestAnywhere = Math.max(bestAnywhere, total);
-            if (fromCountryCode.equalsIgnoreCase(w.getCountryCode())) {
-                bestFromCountry = bestFromCountry == null ? total : Math.max(bestFromCountry, total);
-            }
+            String country = w.getCountryCode() == null ? "" : w.getCountryCode().trim().toUpperCase(Locale.ROOT);
+            out.merge(country, warehouseTotal(w), Math::max);
         }
-        return bestFromCountry != null ? bestFromCountry : bestAnywhere;
+        return java.util.Collections.unmodifiableMap(out);
+    }
+
+    private int pickWarehouseStock(Map<String, Integer> byCountry) {
+        Integer fromCountry = byCountry.get(fromCountryCode.trim().toUpperCase(Locale.ROOT));
+        if (fromCountry != null) {
+            return fromCountry;
+        }
+        return byCountry.values().stream().mapToInt(Integer::intValue).max().orElse(0);
     }
 
     private static int warehouseTotal(CjStockQueryResponse.WarehouseStock w) {

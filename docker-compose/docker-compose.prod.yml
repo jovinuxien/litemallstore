@@ -592,6 +592,12 @@ services:
       # false = flat rule (today); the cap is what free shipping covers, blank = the flat fee.
       LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED: ${LITEMALL_ORDER_CJ_REAL_FREIGHT_ENABLED:-false}
       LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP: ${LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP:-}
+      # Multi-origin: ship each CJ basket from the first warehouse country with stock and
+      # a courier (Germany first, then China, then others). false = China only (today).
+      LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED: ${LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED:-false}
+      LITEMALL_ORDER_CJ_ORIGIN_PRIORITY: ${LITEMALL_ORDER_CJ_ORIGIN_PRIORITY:-DE,CN}
+      # Refuse at submit a CJ basket no warehouse can deliver. false = log only (today).
+      LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE: ${LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE:-false}
       LITEMALL_ORDER_CJ_LOCAL_CARRIER_NOTICE: ${LITEMALL_ORDER_CJ_LOCAL_CARRIER_NOTICE:-true}
       LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS: ${LITEMALL_ORDER_CJ_LOCAL_CARRIER_NUMBER_WAIT_HOURS:-48}
       # No default here: compose ends a ${VAR:-default} at the first '}', so a default that

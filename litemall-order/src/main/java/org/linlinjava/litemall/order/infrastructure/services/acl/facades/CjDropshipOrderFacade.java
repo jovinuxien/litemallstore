@@ -41,6 +41,25 @@ public interface CjDropshipOrderFacade {
     List<CjLogisticsOption> quoteLogisticsOptions(String endCountryCode, List<CjOrderPlacement.Line> lines);
 
     /**
+     * As {@link #quoteLogisticsOptions}, from an explicit ship-from country, and saying whether
+     * CJ answered: an answered empty list is the fact "no courier on this lane", an unanswered
+     * one is an outage. The default adapts implementations that only know the plain list — an
+     * empty list there counts as unanswered.
+     */
+    default org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsQuote quoteLogisticsFrom(
+            String startCountryCode, String endCountryCode, List<CjOrderPlacement.Line> lines) {
+        List<CjLogisticsOption> options = quoteLogisticsOptions(endCountryCode, lines);
+        return options == null || options.isEmpty()
+                ? org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsQuote.unknown()
+                : new org.linlinjava.litemall.order.infrastructure.services.acl.facades.cj.CjLogisticsQuote(true, options);
+    }
+
+    /** The configured ship-from country used when an order names none. */
+    default String defaultOriginCountryCode() {
+        return "CN";
+    }
+
+    /**
      * The selection rule shared by checkout preview and placement: {@code preferredName}
      * (the customer's pick) when offered, else the configured default line, else the
      * cheapest offered line. Pure — no CJ call.

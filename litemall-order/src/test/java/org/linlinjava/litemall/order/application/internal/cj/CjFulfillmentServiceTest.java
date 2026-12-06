@@ -119,6 +119,58 @@ class CjFulfillmentServiceTest {
     }
 
     @Test
+    void multiOrigin_placesFromTheSelectedWarehouseCountry_andRecordsIt() {
+        LitemallOrderAggregate order = paidCjOrder("DE");
+        order.setCjLogisticName("DHL DE");
+        when(addressRepository.findAddress(order.getUserId(), order.getAddressId())).thenReturn(bookAddress());
+        when(lineResolver.resolveVid(1043)).thenReturn("vid-abc");
+        when(cjOrderFacade.placeOrder(any()))
+                .thenReturn(new CjOrderResult("cj-id-1", "cj-num-1", "CREATED", "DHL DE"));
+        CjOriginSelector selector = org.mockito.Mockito.mock(CjOriginSelector.class);
+        when(selector.isMultiOriginEnabled()).thenReturn(true);
+        when(selector.plan(org.mockito.ArgumentMatchers.eq("DE"), any(), org.mockito.ArgumentMatchers.eq("DHL DE")))
+                .thenReturn(new CjOriginSelector.OriginPlan(CjOriginSelector.Verdict.DELIVERABLE, "DE",
+                        List.of(), false, List.of("DE")));
+        CjFulfillmentService service = service("");
+        service.setOriginSelector(selector);
+
+        service.placeForPaidOrder(order, List.of(line(1043, (short) 1)));
+
+        ArgumentCaptor<CjOrderPlacement> placement = ArgumentCaptor.forClass(CjOrderPlacement.class);
+        verify(cjOrderFacade).placeOrder(placement.capture());
+        assertEquals("DE", placement.getValue().getOriginCountryCode());
+        ArgumentCaptor<org.linlinjava.litemall.order.domain.model.valueobjects.order.LitemallOrderStatusChange> hop =
+                ArgumentCaptor.forClass(org.linlinjava.litemall.order.domain.model.valueobjects.order.LitemallOrderStatusChange.class);
+        verify(statusHistoryRepository).record(hop.capture());
+        org.junit.jupiter.api.Assertions.assertTrue(
+                hop.getValue().getChangeMessage().contains("Placed at CJ from warehouse country DE via DHL DE"));
+    }
+
+    @Test
+    void multiOrigin_nothingDeliverable_orSwitchOff_leavesTheOriginToTheFacadeDefault() {
+        LitemallOrderAggregate order = paidCjOrder("SE");
+        when(addressRepository.findAddress(order.getUserId(), order.getAddressId())).thenReturn(bookAddress());
+        when(lineResolver.resolveVid(1043)).thenReturn("vid-abc");
+        when(cjOrderFacade.placeOrder(any()))
+                .thenReturn(new CjOrderResult("cj-id-1", "cj-num-1", "CREATED", "CJPacket Ordinary"));
+        CjOriginSelector selector = org.mockito.Mockito.mock(CjOriginSelector.class);
+        when(selector.isMultiOriginEnabled()).thenReturn(true, false);
+        when(selector.plan(any(), any(), any()))
+                .thenReturn(new CjOriginSelector.OriginPlan(CjOriginSelector.Verdict.UNDELIVERABLE, "CN",
+                        List.of(), false, List.of("US", "CN")));
+        CjFulfillmentService service = service("");
+        service.setOriginSelector(selector);
+
+        service.placeForPaidOrder(order, List.of(line(1043, (short) 1)));
+        service.placeForPaidOrder(order, List.of(line(1043, (short) 1)));
+
+        ArgumentCaptor<CjOrderPlacement> placement = ArgumentCaptor.forClass(CjOrderPlacement.class);
+        verify(cjOrderFacade, org.mockito.Mockito.times(2)).placeOrder(placement.capture());
+        placement.getAllValues().forEach(p -> org.junit.jupiter.api.Assertions.assertNull(p.getOriginCountryCode()));
+        verify(statusHistoryRepository, never()).record(any());
+    }
+
+    @Test
     void missingCountryEverywhere_failsBeforeCallingCj() {
         LitemallOrderAggregate order = paidCjOrder(null);
         when(addressRepository.findAddress(order.getUserId(), order.getAddressId()))

@@ -40,6 +40,20 @@ public class FreightQuoteDtoResponse {
     /** Set when a CJ quote was requested but could not be produced (outage, no lane, bad line). */
     private final String cjNote;
 
+    /**
+     * CJ baskets (2026-12-06, additive): false = CJ positively cannot deliver the basket to
+     * the destination; true = a courier exists; null = not known / not requested.
+     */
+    private Boolean cjDeliverable;
+    /** The warehouse country the basket ships from, when deliverable. */
+    private String cjOrigin;
+
+    public FreightQuoteDtoResponse withCjDelivery(Boolean deliverable, String origin) {
+        this.cjDeliverable = deliverable;
+        this.cjOrigin = origin;
+        return this;
+    }
+
     public FreightQuoteDtoResponse(BigDecimal freightPrice, BigDecimal freeShippingThreshold,
                                    String source, List<BreakdownItem> breakdown,
                                    CjInfo cj, String cjNote) {

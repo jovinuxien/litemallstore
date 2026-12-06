@@ -213,6 +213,19 @@ litemall:
       # Store-currency amount of real shipping a free-shipping basket gets for free.
       # Blank = the flat fee (litemall_express_freight_value).
       free-shipping-cap: ${LITEMALL_ORDER_CJ_FREE_SHIPPING_CAP:}
+      # Multi-origin (2026-12-06). true = each CJ basket is quoted and placed from the
+      # first warehouse country that holds every line AND has a courier to the address,
+      # tried in origin-priority order (then any other stocked country; the default
+      # origin is always tried). false (default) = everything from from-country-code,
+      # exactly as before. Container recreate only.
+      multi-origin-enabled: ${LITEMALL_ORDER_CJ_MULTI_ORIGIN_ENABLED:false}
+      origin-priority: ${LITEMALL_ORDER_CJ_ORIGIN_PRIORITY:DE,CN}
+      # true = a CJ basket that CJ positively cannot deliver to the address (it answered
+      # every question and no origin has a courier) is refused at submit with a clean
+      # 422. false (default) = allowed as before, with a WARN "on would refuse" line.
+      # An unanswered CJ call never refuses. Turn multi-origin on first, or products
+      # held only outside the default origin are refused too.
+      refuse-undeliverable: ${LITEMALL_ORDER_CJ_REFUSE_UNDELIVERABLE:false}
       # A CJ order past the auto-confirm window closes only once CJ tracking reports it
       # delivered; this many days after shipping it closes anyway. A value at or below
       # the window (e.g. 0) turns the delivery check off (calendar-only, as before

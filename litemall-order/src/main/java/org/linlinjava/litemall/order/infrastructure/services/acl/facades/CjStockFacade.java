@@ -21,4 +21,15 @@ public interface CjStockFacade {
      * @return the available quantity, or empty when CJ gave no usable answer
      */
     Optional<Integer> availableStock(String vid);
+
+    /**
+     * Where CJ holds a variant: warehouse country code (upper case) → the best
+     * single-warehouse quantity in that country. Never throws.
+     *
+     * @return the per-country figures, or empty when CJ gave no usable answer (including a
+     *         listing with no warehouse rows — unknown, not zero)
+     */
+    default Optional<java.util.Map<String, Integer>> warehouseStock(String vid) {
+        return Optional.empty();
+    }
 }
