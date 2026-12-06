@@ -2275,7 +2275,22 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — category quota model stage 1 MERGED 2026-12-06 (master `5bdc01d0b`), switched OFF by default; deploy bundle `~/litemall-deploys/goods-quota-model` PREPARED, NOT SHIPPED (user runs it); Stages 2–4 not started
+### Worktree: `goods-management` — category quota model: stage 1 MERGED 2026-12-06 (master `5bdc01d0b`, bundle `~/litemall-deploys/goods-quota-model` PREPARED, NOT SHIPPED); stage 2 (performance report) BUILT the same day on `fix/goods-management`, NOT merged; Stages 3–4 not started
+- **Status 2026-12-06 (night) — STAGE 2 BUILT (user: "go ahead with stage 2").** Not merged, not
+  deployed; the prepared bundle does NOT contain it. No migration, no env, no CJ call.
+  `GET /srv/private/admin/insight/quota/performance?from&to&bucket=week|month` → per segment and
+  per period: views, signedInViews, addToCart, units, revenue, grossProfit, costedUnits, plus
+  totals, the best period and a ranking by units (contract: spec §3.5). Sources: paid orders
+  (201/202/301/401/402, not deleted, by pay day), the first-party event log (consented visitors)
+  and the signed-in footprint list. `QuotaPerformance` (pure fold), `QuotaPerformanceService`,
+  three statements in `CatalogQuotaMapper.xml`. Works with the model off.
+  The "0 views everywhere" of the Stage 0 baseline is explained: `product_metric_daily.views`
+  counts signed-in footprints only. Suite **784 run / 0 failures / 8 skipped** (+12). Dev: the three
+  queries return rows on the dev DB; jar booted alone on :8082, endpoint 401, PDP 200; stopped.
+  NOT seen: the response with a signed-in admin; prod data. Known limits: gross profit uses the
+  cost stored today; paid test orders count until deleted; a product counts for the segment its
+  category is in today. If stage 1 has not shipped yet, a rebuilt bundle from the merged tree
+  replaces `goods-quota-model` (same V66).
 - **Status 2026-12-06 (later) — MERGED, DEPLOY BUNDLE PREPARED, NOT SHIPPED (user: "merge and
   prepare the deploy bundle"; prod ssh is user-side).** Master fast-forwarded to `5bdc01d0b`
   (`git push . fix/goods-management:master`; MAIN's working tree not touched). Jar built on the
