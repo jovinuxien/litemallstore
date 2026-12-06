@@ -1,0 +1,164 @@
+== quota baseline, 2026-12-06T16:12Z
++----------------+
+| flyway_version |
++----------------+
+|             65 |
++----------------+
+== 1. size and cost coverage per segment
++--------------------+----------+---------+--------+----------------+
+| seg                | mirrored | on_sale | costed | on_sale_costed |
++--------------------+----------+---------+--------+----------------+
+| 1 men              |    10314 |       0 |  10244 |              0 |
+| 2 boys             |      582 |       0 |    578 |              0 |
+| 2b kids-unisex     |      248 |       0 |    248 |              0 |
+| 3 pet              |     7781 |       0 |   7776 |              0 |
+| 4 home-garden      |    23882 |   17839 |  23873 |          17838 |
+| 5 home-improvement |     9364 |    7956 |   9304 |           7956 |
+| 9 other            |    56265 |       0 |  55753 |              0 |
++--------------------+----------+---------+--------+----------------+
+== 2. retail price bands at the STORED price (all mirrored goods, on sale or not)
++--------------------+---------+-------+--------+--------+---------+------------+
+| seg                | under_5 | r5_15 | r15_25 | r25_80 | over_80 | avg_retail |
++--------------------+---------+-------+--------+--------+---------+------------+
+| 1 men              |    2385 |  5223 |   1425 |   1041 |     240 |      16.05 |
+| 2 boys             |     231 |   288 |     46 |     13 |       4 |       8.97 |
+| 2b kids-unisex     |     115 |    82 |     30 |     18 |       3 |      10.49 |
+| 3 pet              |    3253 |  1939 |    496 |   1138 |     955 |      34.78 |
+| 4 home-garden      |    4394 |  5842 |   2641 |   4933 |    6072 |      81.81 |
+| 5 home-improvement |     450 |  1611 |    959 |   3085 |    3259 |     108.84 |
+| 9 other            |   20196 | 21695 |   5919 |   5754 |    2701 |      20.69 |
++--------------------+---------+-------+--------+--------+---------+------------+
+== 3. what the bands would be at margin 2.5 (costed goods only, retail = cost x 2.5)
++--------------------+--------+---------+-------+--------+---------+----------+
+| seg                | costed | under_5 | r5_25 | r25_80 | over_80 | avg_cost |
++--------------------+--------+---------+-------+--------+---------+----------+
+| 1 men              |  10244 |     929 |  5734 |   2996 |     585 |    12.23 |
+| 2 boys             |    578 |      57 |   443 |     70 |       8 |     7.07 |
+| 2b kids-unisex     |    248 |      40 |   151 |     50 |       7 |     8.39 |
+| 3 pet              |   7776 |    1621 |  3329 |   1151 |    1675 |    27.75 |
+| 4 home-garden      |  23873 |    4391 |  8486 |   4929 |    6067 |    32.72 |
+| 5 home-improvement |   9304 |     449 |  2571 |   3083 |    3201 |    41.43 |
+| 9 other            |  55753 |   10654 | 28190 |  11461 |    5448 |    16.08 |
++--------------------+--------+---------+-------+--------+---------+----------+
+== 4. stock countries per segment (top 12 values of warehouse_countries each; NULL = not yet probed)
++--------------------+---------------------+-------+---------------+
+| seg                | warehouse_countries | n     | with_eu_stock |
++--------------------+---------------------+-------+---------------+
+| 1 men              | NULL                |  8821 |          NULL |
+| 1 men              | CN                  |  1412 |             0 |
+| 1 men              | US                  |    76 |             0 |
+| 1 men              | GB                  |     3 |             0 |
+| 1 men              | CN,US               |     1 |             0 |
+| 1 men              | DE                  |     1 |             1 |
+| 2 boys             | NULL                |   492 |          NULL |
+| 2 boys             | CN                  |    89 |             0 |
+| 2 boys             | GB                  |     1 |             0 |
+| 2b kids-unisex     | NULL                |   194 |          NULL |
+| 2b kids-unisex     | CN                  |    53 |             0 |
+| 2b kids-unisex     | US                  |     1 |             0 |
+| 3 pet              | NULL                |  6743 |          NULL |
+| 3 pet              | CN                  |   858 |             0 |
+| 3 pet              | US                  |   152 |             0 |
+| 3 pet              | DE                  |    12 |            12 |
+| 3 pet              | GB                  |    10 |             0 |
+| 3 pet              | CN,US               |     6 |             0 |
+| 4 home-garden      | CN                  |  8256 |             0 |
+| 4 home-garden      | US                  |  6028 |             0 |
+| 4 home-garden      | NULL                |  5713 |          NULL |
+| 4 home-garden      | GB                  |  1164 |             0 |
+| 4 home-garden      | DE                  |  1059 |          1059 |
+| 4 home-garden      | ES                  |   647 |             0 |
+| 4 home-garden      | CA                  |   332 |             0 |
+| 4 home-garden      | MX                  |   150 |             0 |
+| 4 home-garden      | CA,US               |   150 |             0 |
+| 4 home-garden      | AU                  |   114 |             0 |
+| 4 home-garden      | PL                  |    75 |             0 |
+| 4 home-garden      | CN,US               |    68 |             0 |
+| 5 home-improvement | US                  |  2916 |             0 |
+| 5 home-improvement | CN                  |  2746 |             0 |
+| 5 home-improvement | NULL                |  1684 |          NULL |
+| 5 home-improvement | GB                  |   872 |             0 |
+| 5 home-improvement | DE                  |   611 |           611 |
+| 5 home-improvement | AU                  |   176 |             0 |
+| 5 home-improvement | DE,US               |   122 |           122 |
+| 5 home-improvement | ES                  |   110 |             0 |
+| 5 home-improvement | CA                  |    45 |             0 |
+| 5 home-improvement | MX                  |    33 |             0 |
+| 5 home-improvement | CA,US               |    22 |             0 |
+| 5 home-improvement | CN,US               |    16 |             0 |
+| 9 other            | NULL                | 47006 |          NULL |
+| 9 other            | CN                  |  8493 |             0 |
+| 9 other            | US                  |   507 |             0 |
+| 9 other            | GB                  |   144 |             0 |
+| 9 other            | DE                  |    70 |            70 |
+| 9 other            | CN,US               |    38 |             0 |
+| 9 other            | VN                  |     5 |             0 |
+| 9 other            | DE,GB               |     1 |             1 |
+| 9 other            | NG                  |     1 |             0 |
++--------------------+---------------------+-------+---------------+
+== 5. CJ product type per segment (NULL = not captured yet)
++--------------------+--------------------------+-------+---------+
+| seg                | product_type             | n     | on_sale |
++--------------------+--------------------------+-------+---------+
+| 1 men              | NULL                     |  8153 |       0 |
+| 1 men              | ORDINARY_PRODUCT         |  1756 |       0 |
+| 1 men              | SUPPLIER_PRODUCT         |   224 |       0 |
+| 1 men              | SUPPLIER_SHIPPED_PRODUCT |   172 |       0 |
+| 1 men              | DIY_PRODUCT              |     9 |       0 |
+| 2 boys             | NULL                     |   346 |       0 |
+| 2 boys             | ORDINARY_PRODUCT         |   192 |       0 |
+| 2 boys             | SUPPLIER_PRODUCT         |    34 |       0 |
+| 2 boys             | SUPPLIER_SHIPPED_PRODUCT |     6 |       0 |
+| 2 boys             | DIY_PRODUCT              |     4 |       0 |
+| 2b kids-unisex     | NULL                     |   113 |       0 |
+| 2b kids-unisex     | ORDINARY_PRODUCT         |   111 |       0 |
+| 2b kids-unisex     | SUPPLIER_PRODUCT         |    13 |       0 |
+| 2b kids-unisex     | SUPPLIER_SHIPPED_PRODUCT |    11 |       0 |
+| 3 pet              | NULL                     |  5745 |       0 |
+| 3 pet              | ORDINARY_PRODUCT         |   832 |       0 |
+| 3 pet              | SUPPLIER_SHIPPED_PRODUCT |   627 |       0 |
+| 3 pet              | SUPPLIER_PRODUCT         |   555 |       0 |
+| 3 pet              | DIY_PRODUCT              |    22 |       0 |
+| 4 home-garden      | NULL                     | 19932 |   14869 |
+| 4 home-garden      | ORDINARY_PRODUCT         |  1935 |    1176 |
+| 4 home-garden      | SUPPLIER_SHIPPED_PRODUCT |  1701 |    1530 |
+| 4 home-garden      | SUPPLIER_PRODUCT         |   290 |     242 |
+| 4 home-garden      | DIY_PRODUCT              |    24 |      22 |
+| 5 home-improvement | NULL                     |  7359 |    6248 |
+| 5 home-improvement | SUPPLIER_SHIPPED_PRODUCT |  1353 |    1200 |
+| 5 home-improvement | ORDINARY_PRODUCT         |   593 |     457 |
+| 5 home-improvement | SUPPLIER_PRODUCT         |    58 |      51 |
+| 5 home-improvement | DIY_PRODUCT              |     1 |       0 |
+| 9 other            | NULL                     | 44361 |       0 |
+| 9 other            | ORDINARY_PRODUCT         |  7775 |       0 |
+| 9 other            | SUPPLIER_PRODUCT         |  2056 |       0 |
+| 9 other            | SUPPLIER_SHIPPED_PRODUCT |  2038 |       0 |
+| 9 other            | DIY_PRODUCT              |    34 |       0 |
+| 9 other            | SERVICE_PRODUCT          |     1 |       0 |
++--------------------+--------------------------+-------+---------+
+== 6. boys' segment: titles that name girls (candidates to exclude)
++------------+-----------------+------------------+
+| boys_goods | title_says_girl | girl_without_boy |
++------------+-----------------+------------------+
+|        830 |             129 |               51 |
++------------+-----------------+------------------+
+== 7. demand per segment, last 30 and 90 days (daily metric rows)
++--------------------+-----------+----------+-----------+----------+
+| seg                | views_30d | sold_30d | views_90d | sold_90d |
++--------------------+-----------+----------+-----------+----------+
+| 1 men              |         0 |        0 |         0 |        0 |
+| 2 boys             |         0 |        0 |         0 |        0 |
+| 2b kids-unisex     |         0 |        0 |         0 |        0 |
+| 3 pet              |         0 |        0 |         0 |        0 |
+| 4 home-garden      |         0 |        0 |         0 |        0 |
+| 5 home-improvement |         0 |        0 |         0 |        0 |
+| 9 other            |         0 |        0 |         0 |        0 |
++--------------------+-----------+----------+-----------+----------+
+== 8. open retirement proposals (the governor's backlog)
++----------+--------+
+| status   | n      |
++----------+--------+
+| executed |  24037 |
+| proposed | 537855 |
++----------+--------+
+== done

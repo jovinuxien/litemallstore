@@ -307,6 +307,18 @@ litemall:
   # recheck < 05:00 auto deals.
   inventoryflow:
     catalog-target: ${LITEMALL_CATALOG_TARGET:12000}
+    # Category quota model (V66, 2026-12-06): the on-sale catalogue as segments with shares
+    # (litemall_catalog_quota). false = OFF, the default: the rows exist and change nothing.
+    # true = catalog-target above becomes the hard cap the shares are taken from, a segment's
+    # margin applies to its goods, a NEW good goes on sale only where its segment has room (this
+    # replaces litemall.goods.anchor-category-ids), and the governor proposes per segment.
+    # Explicit placeholders + prod compose passthroughs; recreate only.
+    quota-enabled: ${LITEMALL_QUOTA_ENABLED:false}
+    quota-band: ${LITEMALL_QUOTA_BAND:0.10}
+    quota-preferred-price-min: ${LITEMALL_QUOTA_PREFERRED_PRICE_MIN:25}
+    quota-preferred-price-max: ${LITEMALL_QUOTA_PREFERRED_PRICE_MAX:80}
+    quota-fill-max: ${LITEMALL_QUOTA_FILL_MAX:5000}
+    quota-proposal-stale-days: ${LITEMALL_QUOTA_PROPOSAL_STALE_DAYS:14}
     retire-cron: "0 0 2 * * *"
     retire-default-day: ${LITEMALL_RETIRE_DEFAULT_DAY:WEDNESDAY}
   deals:

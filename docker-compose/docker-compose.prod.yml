@@ -753,6 +753,12 @@ services:
       # goods went live and the homepage started advertising emptied categories again. Applies to
       # NEW goods only, so /insight/narrow/restore still works. Clear it to un-narrow.
       LITEMALL_GOODS_ANCHOR_CATEGORY_IDS: ${LITEMALL_GOODS_ANCHOR_CATEGORY_IDS:-}
+      # Category quota model (V66). OFF by default; the cap had NO passthrough before this
+      # line, so LITEMALL_CATALOG_TARGET in .env.prod never reached the container.
+      LITEMALL_CATALOG_TARGET: ${LITEMALL_CATALOG_TARGET:-12000}
+      LITEMALL_QUOTA_ENABLED: ${LITEMALL_QUOTA_ENABLED:-false}
+      LITEMALL_QUOTA_BAND: ${LITEMALL_QUOTA_BAND:-0.10}
+      LITEMALL_QUOTA_FILL_MAX: ${LITEMALL_QUOTA_FILL_MAX:-5000}
       # Deliverability report (admin Insight): the countries we sell to and the supplier lanes
       # measured by the freight probe. Passthroughs added WITH the feature; recreate only.
       LITEMALL_CJ_DELIVERABILITY_MARKETS: ${LITEMALL_CJ_DELIVERABILITY_MARKETS:-SE,DE,DK,FR}

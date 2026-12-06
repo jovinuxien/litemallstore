@@ -82,6 +82,13 @@ public class CjProductPromotionService {
     private final CjPricing pricing;
     private final LitemallGoodsProperties goodsProperties;
     private final CategoryMarginResolver categoryResolver;
+    /** Optional (setter-injected): absent in hand-built tests, where the anchor rule applies. */
+    private org.linlinjava.litemall.goods.application.quota.QuotaAdmission quotaAdmission;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setQuotaAdmission(org.linlinjava.litemall.goods.application.quota.QuotaAdmission quotaAdmission) {
+        this.quotaAdmission = quotaAdmission;
+    }
     private final org.linlinjava.litemall.db.service.LitemallCjProductService cjProductStore;
     private final List<AttributionProvider> attributionProviders;
     private final TransactionTemplate txTemplate;
@@ -366,7 +373,22 @@ public class CjProductPromotionService {
             // new product goes on sale (measured on prod one night after narrowing: 428 new
             // on-sale goods, 328 of them outside the anchor). The row and its data still land, so
             // taking a category back later still surfaces them.
-            if (goodsProperties != null
+            //
+            // Category quota model (V66): when it is on it REPLACES the anchor list — a new good
+            // goes on sale only if its category belongs to a segment, its title is allowed there,
+            // the segment is below the top of its band and the store is under its cap. Off (the
+            // default) the anchor rule below applies exactly as before.
+            org.linlinjava.litemall.goods.application.quota.QuotaAdmission.Decision quota =
+                    quotaAdmission == null || outsidePriceBand
+                            ? org.linlinjava.litemall.goods.application.quota.QuotaAdmission.Decision.NOT_ACTIVE
+                            : quotaAdmission.admitNew(goods.getCategoryId(), goods.getName());
+            if (quota != org.linlinjava.litemall.goods.application.quota.QuotaAdmission.Decision.NOT_ACTIVE) {
+                if (!quota.onSale()) {
+                    goods.setIsOnSale(false);
+                    log.info("CJ promote pid={}: category {} — new good stays off sale (quota: {})",
+                            row.getPid(), goods.getCategoryId(), quota);
+                }
+            } else if (goodsProperties != null
                     && goodsProperties.isOutsideAnchor(categoryResolver.rootOfCategory(goods.getCategoryId()))) {
                 goods.setIsOnSale(false);
                 log.info("CJ promote pid={}: category {} outside the anchor — new good stays off sale",

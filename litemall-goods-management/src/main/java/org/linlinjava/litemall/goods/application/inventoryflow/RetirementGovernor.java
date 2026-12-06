@@ -8,9 +8,13 @@ import java.util.Set;
 import org.linlinjava.litemall.db.dao.InsightMapper;
 import org.linlinjava.litemall.db.dao.LitemallRetireCandidateMapper;
 import org.linlinjava.litemall.db.domain.LitemallRetireCandidate;
+import org.linlinjava.litemall.goods.application.quota.CatalogQuotaService;
+import org.linlinjava.litemall.goods.application.quota.QuotaSegments;
+import org.linlinjava.litemall.goods.domain.quota.QuotaPlan;
 import org.linlinjava.litemall.goods.infrastructure.configuration.InventoryFlowProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -56,7 +60,82 @@ public class RetirementGovernor {
         }
     }
 
+    /** Optional (setter-injected): absent in hand-built tests, where the single target applies. */
+    private QuotaSegments quotaSegments;
+    private CatalogQuotaService quotaService;
+
+    @Autowired(required = false)
+    public void setQuota(QuotaSegments quotaSegments, CatalogQuotaService quotaService) {
+        this.quotaSegments = quotaSegments;
+        this.quotaService = quotaService;
+    }
+
+    /**
+     * Category quota model (V66). The cap is the same number as the single target, but the excess
+     * is taken where the model says: first from on-sale goods that belong to no segment, then
+     * from the segments above their own target, worst-ranked goods first. A segment at or under
+     * its target is never touched, and at or under the cap nothing is proposed at all.
+     *
+     * <p>Also clears proposals nobody decided in time. The single-target governor filed about
+     * the whole overage every night for months and nothing removed them (537,855 open rows on
+     * prod, 2026-12-06).
+     */
+    private void governByQuota() {
+        int cleared = quotaService.expireStaleProposals();
+        if (cleared > 0) {
+            log.info("retirement governor: {} stale undecided proposals cleared", cleared);
+        }
+        QuotaPlan plan = quotaService.plan();
+        if (plan.overCap() <= 0) {
+            log.info("retirement governor (quota): {} on sale vs cap {} — nothing to propose; {}",
+                    plan.totalOnSale(), plan.cap(), describe(plan));
+            return;
+        }
+        Set<Integer> alreadyToday = new HashSet<>();
+        for (LitemallRetireCandidate c : retireMapper.selectByDay(LocalDate.now(), null)) {
+            alreadyToday.add(c.getGoodsId());
+        }
+        int proposed = 0;
+        if (plan.trimUnassigned() > 0) {
+            List<String> reasons = List.of("quota: belongs to no segment; store is "
+                    + plan.overCap() + " over its cap of " + plan.cap());
+            for (Integer goodsId : quotaService.unassignedOnSale(plan.trimUnassigned())) {
+                if (!alreadyToday.contains(goodsId) && scorer.proposeWeak(goodsId, reasons)) {
+                    proposed++;
+                }
+            }
+        }
+        for (QuotaPlan.Line line : plan.lines()) {
+            if (line.trim() <= 0) {
+                continue;
+            }
+            List<String> reasons = List.of("quota: segment " + line.key() + " holds " + line.onSale()
+                    + " against a target of " + line.target() + "; store is " + plan.overCap()
+                    + " over its cap of " + plan.cap());
+            for (Integer goodsId : quotaService.worstOnSale(line.key(), line.trim())) {
+                if (!alreadyToday.contains(goodsId) && scorer.proposeWeak(goodsId, reasons)) {
+                    proposed++;
+                }
+            }
+        }
+        log.info("retirement governor (quota): {} on sale vs cap {} — {} over, {} proposals filed; {}",
+                plan.totalOnSale(), plan.cap(), plan.overCap(), proposed, describe(plan));
+    }
+
+    private static String describe(QuotaPlan plan) {
+        StringBuilder sb = new StringBuilder();
+        for (QuotaPlan.Line line : plan.lines()) {
+            sb.append(line.key()).append(' ').append(line.onSale()).append('/').append(line.target())
+                    .append(" (").append(line.status().key()).append("), ");
+        }
+        return sb.append("unassigned ").append(plan.unassignedOnSale()).toString();
+    }
+
     private void govern() {
+        if (quotaSegments != null && quotaService != null && quotaSegments.active()) {
+            governByQuota();
+            return;
+        }
         long onSale = insightMapper.countOnSaleCj();
         int target = properties.getCatalogTarget();
         long overage = onSale - target;

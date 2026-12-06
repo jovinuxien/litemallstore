@@ -32,14 +32,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestMethodOrder(MethodOrderer.MethodName.class)
 public class FlywayMigrationTest {
 
-    // Hand-maintained floor: V65 (CJ deliverability capture — product_type + packing_weight_g on
+    // Hand-maintained floor: V66 (category quota model — litemall_catalog_quota +
+    // litemall_quota_fill); previously V65 (CJ deliverability capture — product_type + packing_weight_g on
     // litemall_cj_product); previously V64 (season candidacy — the season_rule + season_candidate
     // tables; previously V63, season page template, Wave 27
     // CJ delisting strikes, Wave 26) is the latest known migration ON THIS
     // BRANCH; numbering contiguous, so the SCRIPT COUNT equals the version: 63.
     // Being a floor it still passes when it drifts, so it only asserts what it
     // is raised to — bump it when you add a migration.
-    private static final int MIN_EXPECTED_MIGRATIONS = 65;
+    private static final int MIN_EXPECTED_MIGRATIONS = 66;
 
     @SuppressWarnings("resource")
     private static final MySQLContainer<?> MYSQL =
@@ -163,6 +164,14 @@ public class FlywayMigrationTest {
             {"litemall_season_rule",      "weights"},
             {"litemall_season_candidate", "season_key"},
             {"litemall_season_candidate", "config_snapshot"},
+            // V66: category quota model. A segment is a set of category NODES, hence the list
+            // columns; the fill table is the audit a revert is driven by.
+            {"litemall_catalog_quota",    "seg_key"},
+            {"litemall_catalog_quota",    "share_pct"},
+            {"litemall_catalog_quota",    "category_ids"},
+            {"litemall_catalog_quota",    "keep_title_terms"},
+            {"litemall_quota_fill",       "batch_id"},
+            {"litemall_quota_fill",       "reverted_time"},
         };
 
         try (var conn = MYSQL.createConnection("")) {

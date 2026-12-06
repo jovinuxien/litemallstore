@@ -2275,7 +2275,40 @@
   paid.** (Merged + deployed 2026-07-26, `77c55e027`; activation done —
   Brevo SMTP live since 2026-08-02. Spec in git history.)
 
-### Worktree: `goods-management` — season keys on `/srv/goods/batch` + server-side season-rule validation DEPLOYED to trovemo.com 2026-11-30 21:27 UTC (image `build-dea0dda17`, rollback tag `pre-20261130c`); no active assignment
+### Worktree: `goods-management` — category quota model (20,000 items, five segments): Stage 0 measured + Stage 1 BUILT 2026-12-06 on `fix/goods-management`, switched OFF by default, NOT merged, NOT deployed; Stages 2–4 not started
+- **Status 2026-12-06 — CATEGORY QUOTA MODEL, STAGE 1 BUILT (user-approved plan; "go ahead with
+  stage 1, margin 2.5. And respect the call allowance").** Contract + as-built record + rollout:
+  `litemall-goods-management/docs/spec-category-quota-model.md`. User ask (2–6 Dec): hold 20,000
+  on sale split men's 20% / boys' + toys 20% / pet 20% / Home, Garden 15% / Home Improvement 15%,
+  10% shared reserve; shares are targets (±10%), the cap is the only hard number; supplier origin
+  is a ranking, never an exclusion (Europe, then China, then stock only elsewhere); margin 2.5 on
+  the three new segments; home cut to 3,000 each.
+  - **V66** (`litemall_catalog_quota`, `litemall_quota_fill`; seeds the five segments by category
+    NAME). A segment is a set of category NODES of any level (men's spans three top-level trees,
+    boys' is an L2), with excluded nodes and title terms ("girl" out unless "boy").
+  - `QuotaPlan` / `QuotaRanking` (pure), `QuotaSegments`, `QuotaAdmission` (new goods land on sale
+    only where their segment has room; replaces the anchor rule while the model is on),
+    `CatalogQuotaService` (status, edit, fill with per-reason `leftOut`, revert by batch, trim via
+    approved retire rows marked `quota:`), `AdminQuotaController`
+    (`/srv/private/admin/insight/quota/**`; fill and trim are dry runs unless `dryRun:false`).
+    Segment margin wins over the per-L1 override in `CategoryMarginResolver`. `RetirementGovernor`
+    proposes per the plan when the model is on and clears undecided proposals older than 14 days.
+  - Knobs: `LITEMALL_QUOTA_ENABLED` (default false), `LITEMALL_QUOTA_BAND`, `LITEMALL_QUOTA_FILL_MAX`
+    and `LITEMALL_CATALOG_TARGET` now have prod compose passthroughs (the target had NONE).
+  - Tests: litemall-db **27 run / 0 failures** (Flyway floor 66, on a real MySQL); goods-management
+    **772 run / 0 failures / 8 skipped** (was 717; +55). Dev boot alone on :8082, CJ creds unset,
+    search URLs on dead ports: **V66 applied on the dev DB (now v66)**, all five seeded rows resolve
+    every category id, quota endpoints 401 without a login, PDP 200; stopped.
+  - NOT proven: any endpoint with a signed-in admin (no authserver was up); a fill or trim on real
+    data (dev has nothing costed, so every dev fill would be empty); the 2.5 reprice.
+  - ⚠ A fill refuses goods whose stored price is not yet cost × the segment margin, so the order
+    on prod is: deploy → enable + target 20000 → ONE nightly run → trim home → fill.
+  - ⚠ Stage 0 probe exhausted the CJ account's daily API points on 2026-12-06 (~940 calls × 50).
+    No CJ call was made for Stage 1. Budget any future probe: calls × 50 against ~86,000 a day.
+  - ⚠ Prod had 537,855 undecided `proposed` retire rows (single-target governor vs 25,795 on sale).
+  - RAISED for gateway-admin: a quota panel over spec §3.3. Not built: Stage 2 (performance per
+    segment and period; `litemall_product_metric_daily` shows 0 views everywhere — check why first),
+    Stage 3 (sourcing targets for the new segments), automatic nightly fill.
 - **Status 2026-11-30 21:27 UTC — SEASON GAPS: MERGED + DEPLOYED (user: "merge and deploy"; run
   from the session).** Master fast-forwarded to `dea0dda17` (code `9ed98604a`). Jar built on the
   workstation from a clean `git archive` of master (BUILD EXIT 0, sha256 `1b5915f6…`), booted alone

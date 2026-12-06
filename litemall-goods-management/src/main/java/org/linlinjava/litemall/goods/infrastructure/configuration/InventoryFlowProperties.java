@@ -51,4 +51,26 @@ public class InventoryFlowProperties {
      * scheduled day". The daily executor cron itself is litemall.inventoryflow.retire-cron.
      */
     private String retireDefaultDay = "WEDNESDAY";
+
+    // --- Category quota model (V66) ---
+
+    /**
+     * Master switch. false (default) = the segment rows change nothing: the single catalogue
+     * target, the anchor list and the per-category margins behave exactly as before.
+     */
+    private boolean quotaEnabled = false;
+
+    /** Tolerance around a segment's target, as a fraction: 0.10 = on target within ±10%. */
+    private double quotaBand = 0.10;
+
+    /** Retail band a fill and a trim prefer (prices that can carry advertising). 0 = no bound. */
+    private java.math.BigDecimal quotaPreferredPriceMin = new java.math.BigDecimal("25");
+
+    private java.math.BigDecimal quotaPreferredPriceMax = new java.math.BigDecimal("80");
+
+    /** Most goods one fill call may put on sale. */
+    private int quotaFillMax = 5000;
+
+    /** Undecided retirement proposals older than this many days are cleared by the governor. */
+    private int quotaProposalStaleDays = 14;
 }

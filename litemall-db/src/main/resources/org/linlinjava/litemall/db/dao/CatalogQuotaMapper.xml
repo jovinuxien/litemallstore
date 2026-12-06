@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- Hand-written (category quota model, V66). Relies on global mapUnderscoreToCamelCase=true. -->
+<mapper namespace="org.linlinjava.litemall.db.dao.CatalogQuotaMapper">
+
+  <sql id="Quota_Columns">
+    id, seg_key, name, share_pct, margin, category_ids, exclude_category_ids,
+    exclude_title_terms, keep_title_terms, sort_order, enabled, add_time, update_time
+  </sql>
+
+  <select id="selectAll" resultType="org.linlinjava.litemall.db.domain.LitemallCatalogQuota">
+    select <include refid="Quota_Columns"/>
+    from litemall_catalog_quota
+    where deleted = 0
+    order by sort_order asc, id asc
+  </select>
+
+  <select id="selectByKey" resultType="org.linlinjava.litemall.db.domain.LitemallCatalogQuota">
+    select <include refid="Quota_Columns"/>
+    from litemall_catalog_quota
+    where deleted = 0 and seg_key = #{segKey}
+  </select>
+
+  <update id="updateByKey" parameterType="org.linlinjava.litemall.db.domain.LitemallCatalogQuota">
+    update litemall_catalog_quota
+    <set>
+      <if test="name != null">name = #{name},</if>
+      <if test="sharePct != null">share_pct = #{sharePct},</if>
+      <if test="margin != null">margin = #{margin},</if>
+      <if test="categoryIds != null">category_ids = #{categoryIds},</if>
+      <if test="excludeCategoryIds != null">exclude_category_ids = #{excludeCategoryIds},</if>
+      <if test="excludeTitleTerms != null">exclude_title_terms = #{excludeTitleTerms},</if>
+      <if test="keepTitleTerms != null">keep_title_terms = #{keepTitleTerms},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      update_time = now()
+    </set>
+    where deleted = 0 and seg_key = #{segKey}
+  </update>
+
+  <select id="countCjByCategory" resultType="java.util.HashMap">
+    select g.category_id as categoryId, count(*) as mirrored, sum(g.is_on_sale = 1) as onSale
+    from litemall_goods g
+    where g.deleted = 0 and g.source = 'cj'
+    group by g.category_id
+  </select>
+
+  <!-- `retired`: an executed retirement whose reason is neither a narrowing nor a quota trim is a
+       decision about THAT product (unavailable, weak, removed). A fill must not undo it. The two
+       markers are persisted contracts: "non-anchor category" (CatalogNarrowingService) and
+       "quota:" (CatalogQuotaService). -->
+  <select id="selectSegmentGoods" resultType="java.util.HashMap">
+    select
+      g.id as goodsId,
+      g.category_id as categoryId,
+      g.name as name,
+      g.retail_price as retailPrice,
+      g.cost as cost,
+      coalesce(g.listed_num, 0) as listedNum,
+      coalesce((select sum(p.`number`) from litemall_goods_product p
+                 where p.goods_id = g.id and p.deleted = 0), 0) as stockTotal,
+      cp.eu_stock_num as euStockNum,
+      cp.warehouse_countries as warehouseCountries,
+      cp.product_type as productType,
+      coalesce(cp.delisted_strikes, 0) as delistedStrikes,
+      case when cp.pid is null or cp.deleted = 1 then 1 else 0 end as mirrorGone,
+      case when exists (
+             select 1 from litemall_retire_candidate rc
+              where rc.goods_id = g.id and rc.deleted = 0 and rc.status = 'executed'
+                and rc.reasons not like '%non-anchor category%'
+                and rc.reasons not like '%quota:%') then 1 else 0 end as retired
+    from litemall_goods g
+    left join litemall_cj_product cp on cp.pid = g.cj_pid
+    where g.deleted = 0 and g.source = 'cj'
+      and g.is_on_sale = <choose><when test="onSale">1</when><otherwise>0</otherwise></choose>
+      and g.category_id in
+      <foreach collection="categoryIds" item="c" open="(" separator="," close=")">#{c}</foreach>
+    order by g.id asc
+    limit #{limit}
+  </select>
+
+  <select id="selectOnSaleOutside" resultType="java.util.HashMap">
+    select g.id as goodsId, g.category_id as categoryId
+    from litemall_goods g
+    where g.deleted = 0 and g.source = 'cj' and g.is_on_sale = 1
+    <if test="categoryIds != null and categoryIds.size() > 0">
+      and (g.category_id is null or g.category_id not in
+      <foreach collection="categoryIds" item="c" open="(" separator="," close=")">#{c}</foreach>)
+    </if>
+    order by g.id asc
+    limit #{limit}
+  </select>
+
+  <update id="setOnSale">
+    update litemall_goods
+    set is_on_sale = <choose><when test="onSale">1</when><otherwise>0</otherwise></choose>,
+        update_time = now()
+    where deleted = 0
+      and is_on_sale = <choose><when test="onSale">0</when><otherwise>1</otherwise></choose>
+      and id in
+      <foreach collection="ids" item="i" open="(" separator="," close=")">#{i}</foreach>
+  </update>
+
+  <insert id="insertFillBatch">
+    insert into litemall_quota_fill (batch_id, seg_key, goods_id, origin_rank, add_time)
+    values
+    <foreach collection="rows" item="r" separator=",">
+      (#{batchId}, #{segKey}, #{r.goodsId}, #{r.originRank}, now())
+    </foreach>
+  </insert>
+
+  <select id="selectFillBatchGoods" resultType="java.lang.Integer">
+    select goods_id from litemall_quota_fill
+    where batch_id = #{batchId} and reverted_time is null
+    order by id asc
+  </select>
+
+  <update id="markFillReverted">
+    update litemall_quota_fill
+    set reverted_time = now()
+    where batch_id = #{batchId} and reverted_time is null
+  </update>
+
+  <select id="selectFillBatches" resultType="java.util.HashMap">
+    select batch_id as batchId, max(seg_key) as segKey, count(*) as goods,
+           sum(reverted_time is not null) as reverted, min(add_time) as addTime
+    from litemall_quota_fill
+    group by batch_id
+    order by min(id) desc
+    limit #{limit}
+  </select>
+
+  <update id="expireStaleProposals">
+    update litemall_retire_candidate
+    set deleted = 1, update_time = now()
+    where deleted = 0 and status = 'proposed' and `day` &lt; date_sub(curdate(), interval #{days} day)
+    limit #{limit}
+  </update>
+
+</mapper>

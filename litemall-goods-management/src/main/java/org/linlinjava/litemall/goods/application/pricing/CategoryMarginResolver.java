@@ -11,9 +11,11 @@ import org.linlinjava.litemall.db.dao.LitemallCjLinkageMapper;
 import org.linlinjava.litemall.db.domain.LitemallCategory;
 import org.linlinjava.litemall.db.domain.LitemallCategoryMargin;
 import org.linlinjava.litemall.db.service.LitemallCategoryService;
+import org.linlinjava.litemall.goods.application.quota.QuotaSegments;
 import org.linlinjava.litemall.goods.infrastructure.configuration.CJDropshippingConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -44,6 +46,8 @@ public class CategoryMarginResolver {
     private final LitemallCjLinkageMapper linkageMapper;
     private final LitemallCategoryService categoryService;
     private final CJDropshippingConfig config;
+
+    private volatile QuotaSegments quotaSegments;
 
     private volatile Map<Integer, BigDecimal> overrides = Map.of();
     private volatile long overridesAt = 0L;
@@ -77,14 +81,53 @@ public class CategoryMarginResolver {
         return overridesSnapshot().getOrDefault(rootId, globalMargin());
     }
 
-    /** Effective margin for any local category id (leaf or root): resolved to its L1 root. */
+    /**
+     * Effective margin for any local category id (leaf or root). A quota segment's margin wins
+     * when the quota model is on and the category's segment sets one (V66): a segment can be a
+     * sub-group of an L1 — boys' inside "Toys, Kids & Babies" — which the per-root override
+     * cannot express. Otherwise the category resolves to its L1 root as before.
+     */
     public BigDecimal effectiveForCategory(Integer categoryId) {
+        BigDecimal segmentMargin = segmentMargin(categoryId);
+        if (segmentMargin != null) {
+            return segmentMargin;
+        }
         return effectiveForRoot(rootOfCategory(categoryId));
+    }
+
+    /** Setter injection: optional, and it keeps the hand-built resolvers in tests valid. */
+    @Autowired(required = false)
+    public void setQuotaSegments(QuotaSegments quotaSegments) {
+        this.quotaSegments = quotaSegments;
+    }
+
+    private BigDecimal segmentMargin(Integer categoryId) {
+        QuotaSegments segments = quotaSegments;
+        if (segments == null || categoryId == null) {
+            return null;
+        }
+        try {
+            return segments.marginForCategory(categoryId);
+        } catch (RuntimeException e) {
+            LOGGER.warn("quota segment margin lookup failed for category {} — category/global "
+                    + "margin applies: {}", categoryId, e.getMessage());
+            return null;
+        }
+    }
+
+    private boolean segmentsSetMargins() {
+        QuotaSegments segments = quotaSegments;
+        try {
+            return segments != null && segments.setsMargins();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /** Effective margin for a raw CJ leaf category UUID (sync/enrichment paths). */
     public BigDecimal effectiveForCjLeaf(String cjLeafUuid) {
-        if (cjLeafUuid == null || cjLeafUuid.isBlank() || overridesSnapshot().isEmpty()) {
+        if (cjLeafUuid == null || cjLeafUuid.isBlank()
+                || (overridesSnapshot().isEmpty() && !segmentsSetMargins())) {
             return globalMargin();
         }
         try {
