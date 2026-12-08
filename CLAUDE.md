@@ -3367,7 +3367,40 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — EU-stock card chip removed + admin EU-stock flag DEPLOYED 2026-11-29 23:24 UTC (master `12ebf99fb`, three containers on images `build-12ebf99fb`, rollback tags `pre-20261129-eustock`); currency selector removal live since 2026-11-29 21:36 UTC; search price filter live since 19:24 UTC the same day; display currency stage A live since 2026-11-28; stage B not started; no active assignment
+### Worktree: `gateway-api` — calendar-driven season page BUILT 2026-12-08 on `fix/gateway-api` (goods-management + gateway-admin code, switch OFF by default), not merged, not deployed; EU-stock card chip removal + admin EU-stock flag live since 2026-11-29; display currency stage A live since 2026-11-28; stage B not started
+- **Status 2026-12-08 — SEASON PAGE FOLLOWS THE CALENDAR: BUILT, not merged, not deployed (user ask
+  the same day: the storefront still showed "Autumns Deal" in December; plan approved, "show no
+  season" chosen for a season without a page).** Finding first: nothing was failing. `GET
+  /srv/page/season` served the last-activated season page and nothing read the rule windows; prod
+  has ONE season page (id 5, rail `autumn`). Built on THIS branch although the code is
+  goods-management + gateway-admin (both worktrees clean; the Deliverability precedent). No
+  migration; litemall-db gains one mapper query (`PageMapper.selectActiveListByCategory`, Java + XML).
+  - `SeasonCalendar` (pure) + `SeasonPageResolver`: today in `LITEMALL_SEASONS_ZONE` (default
+    Europe/Stockholm) → the enabled rule window containing it → the active season page whose rail
+    is `mode=season` with that key. No fallback to another season: errno 642, storefront shows no
+    season. 60 s decision cache. Switch `LITEMALL_SEASONS_AUTO_SWITCH`, default false = old
+    behaviour (yml placeholders + prod compose passthroughs). `PageService` gets the resolver by
+    optional setter so hand-built test instances keep their constructor; the sitemap follows.
+  - `GET /srv/private/admin/insight/season-status` (new `AdminSeasonStatusController`) + one status
+    line on the admin Season rules panel (`seasonStatusLine` in `seasonFormat.ts`).
+  - Record: `litemall-goods-management/docs/spec-seasonal-candidacy.md` §18.
+  - Checks: goods-management suite **807 run / 0 failures / 8 skipped** (+23: `SeasonCalendarTest`
+    9, `SeasonPageResolverTest` 14); admin jest **23 suites / 245 tests** (+7), tsc 0. Dev run of
+    the jar alone on :8082 (CJ creds unset, two temporary season pages, windows moved by SQL then
+    restored): winter page served although autumn was activated last; windows moved → autumn page
+    after the cache minute; autumn page deactivated → 642; restored → winter; switch off →
+    last-activated page; status endpoint 401 unauthenticated. Dev rows removed, service stopped.
+  - NOT proven: the status endpoint and the admin line with a signed-in admin; the sitemap entry
+    on a live build (it reads the same method, unit level only).
+  - Before the switch is turned on in prod: a Winter page must exist and be active (admin: clone
+    page 5, rail season `winter`, new text), and the winter match terms need tuning — the live
+    winter list is off-theme (fish-tank decoration, plush pillow, blackboard light strip). With
+    the switch on and no winter page the season link disappears, by the user's choice.
+  - Deploy = goods-management + gateway-admin containers, workstation-built jars, switch off, then
+    `LITEMALL_SEASONS_AUTO_SWITCH=true` in `.env.prod` + recreate goods-management.
+  - Still open for this worktree, plan written 2026-12-08 but NOT approved: checkout honesty for
+    the order switches (`cjDeliverable`/`cjOrigin`, `CJ_REAL` copy, `carrierLabel` on the tracking
+    panel, season chips on rails).
 - **Status 2026-11-29 23:24 UTC — EU STOCK CHANGE MERGED + DEPLOYED (user: "go ahead"; run from the
   session).** Master merged in first (CLAUDE.md only), ref moved to `12ebf99fb`, origin pushed. One
   workstation build of the repo Dockerfile's builder stage from a clean `git archive` (BUILD
