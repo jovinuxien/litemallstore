@@ -56,6 +56,13 @@
     limit 1
   </select>
 
+  <select id="selectActiveListByCategory" resultType="org.linlinjava.litemall.db.domain.LitemallPage">
+    select <include refid="columns" />
+    from litemall_page
+    where category = #{category} and status = 'active' and deleted = 0 and is_template = 0
+    order by update_time desc, id desc
+  </select>
+
   <select id="selectAdminPage" resultType="org.linlinjava.litemall.db.domain.LitemallPage">
     select <include refid="listColumns" />
     from litemall_page

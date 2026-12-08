@@ -457,3 +457,31 @@ field still means "leave it alone". A refusal is errno 402 with a message naming
 | `weights` | JSON object; only `euMultiplier`, `freshnessBonusMax`, `categoryBoost`, `demandWeight`; each a number from 1.0 to 3.0 |
 
 Not built: clearing a price bound to NULL through the patch.
+
+## 18. The season page follows the calendar (2026-12-08)
+
+Until now `GET /srv/page/season` served the last-activated season page whatever the date, so the
+Autumn page stayed up into December. With `litemall.seasons.auto-switch-enabled`
+(env `LITEMALL_SEASONS_AUTO_SWITCH`, default **false** = the old behaviour) the page is chosen
+per request:
+
+1. today's date in `litemall.seasons.zone` (env `LITEMALL_SEASONS_ZONE`, default Europe/Stockholm);
+2. the enabled rule whose window contains it (`SeasonCalendar`: inclusive, wraps the year end,
+   overlapping windows go to the one that started most recently, 29 February reads as the 28th
+   when no window names it);
+3. the active season page whose `goods-list` rail has `mode=season` and that `seasonKey`
+   (last-activated first). The decision is reused for 60 seconds.
+
+User decision: with the switch on there is NO fallback to another season's page. No window for
+today, or no active page for today's season, answers errno 642 and the storefront shows no
+season. A season page without a `mode=season` rail is never picked by the calendar.
+
+The sitemap lists the same page (it reads through `PageService.activeByCategory`).
+
+`GET /srv/private/admin/insight/season-status` →
+`{today, zone, autoSwitch, calendarSeason, servedPage:{id,name}|null, reason,
+pagesBySeason:{<key>:[{id,name}]}, pagesWithoutSeason:[{id,name}]}`; `reason` is
+`switch_off | calendar | no_season_today | no_page_for_season`. Always a fresh decision.
+
+Operating it: keep one page per season active; before turning the switch on, the current
+season needs its page or the storefront loses its season link.

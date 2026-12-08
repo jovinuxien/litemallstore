@@ -546,6 +546,27 @@ export interface SeasonDecisionCommand {
   day?: string;
 }
 
+/** One page in the season status: id + admin-given name. */
+export interface ISeasonStatusPage {
+  id: number;
+  name?: string;
+}
+
+/**
+ * GET /season-status: which season page the storefront is served, and why.
+ * reason = switch_off | calendar | no_season_today | no_page_for_season.
+ */
+export interface ISeasonStatus {
+  today?: string;
+  zone?: string;
+  autoSwitch?: boolean;
+  calendarSeason?: string | null;
+  servedPage?: ISeasonStatusPage | null;
+  reason?: string;
+  pagesBySeason?: Record<string, ISeasonStatusPage[]>;
+  pagesWithoutSeason?: ISeasonStatusPage[];
+}
+
 export interface SeasonRulePatchCommand {
   key: string;
   patch: Record<string, unknown>;
@@ -755,6 +776,12 @@ export const insightApi = createApi({
       transformResponse: (r: ApiEnvelope<{ list?: ISeasonRule[] }>) => r?.data?.list ?? [],
       providesTags: ['SeasonRules'],
     }),
+    getSeasonStatus: builder.query<ISeasonStatus | null, void>({
+      query: () => '/season-status',
+      transformResponse: (r: ApiEnvelope<ISeasonStatus>) => (r?.errno === 0 && r.data ? r.data : null),
+      // Rule edits move windows, so the status follows the same tag.
+      providesTags: ['SeasonRules'],
+    }),
     updateSeasonRule: builder.mutation<ApiEnvelope<unknown>, SeasonRulePatchCommand>({
       query: ({ key, patch }) => ({ url: `/season-rules/${encodeURIComponent(key)}`, method: 'PUT', body: patch }),
       invalidatesTags: ['SeasonRules'],
@@ -810,6 +837,7 @@ export const {
   useRefreshSearchTrendingMutation,
   useRunSearchStatsRollupMutation,
   useGetSeasonRulesQuery,
+  useGetSeasonStatusQuery,
   useUpdateSeasonRuleMutation,
   useGetSeasonCandidatesQuery,
   useDismissSeasonCandidateMutation,

@@ -9,6 +9,8 @@ import org.linlinjava.litemall.db.domain.LitemallPage;
 import org.linlinjava.litemall.goods.domain.service.elastic.SeasonSignalResolver;
 import org.linlinjava.litemall.goods.infrastructure.configuration.LitemallSeasonProperties;
 import org.linlinjava.litemall.goods.domain.content.PageConfigValidator;
+import org.linlinjava.litemall.goods.application.season.SeasonPageResolver;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +43,7 @@ public class PageService {
     private final SeasonSignalResolver seasonSignalResolver;
     private final LitemallSeasonProperties seasonProperties;
     private final PageConfigValidator validator;
+    private SeasonPageResolver seasonPageResolver;
 
     public PageService(PageMapper pageMapper, ObjectMapper objectMapper,
                        SeasonSignalResolver seasonSignalResolver,
@@ -50,6 +53,15 @@ public class PageService {
         this.pageMapper = pageMapper;
         this.objectMapper = objectMapper;
         this.validator = new PageConfigValidator(objectMapper);
+    }
+
+    /**
+     * Setter-injected so the hand-built instances in the unit tests keep their constructor; absent
+     * ⇒ the season page is the last-activated one, as before the calendar switch existed.
+     */
+    @Autowired(required = false)
+    public void setSeasonPageResolver(SeasonPageResolver seasonPageResolver) {
+        this.seasonPageResolver = seasonPageResolver;
     }
 
     public PageConfigValidator.Result validateConfig(String rawJson) {
@@ -72,7 +84,9 @@ public class PageService {
      * into an ABSENT strip — never an empty grid or a dead nav link.
      */
     public Map<String, Object> activeByCategory(String category) {
-        LitemallPage page = pageMapper.selectActiveByCategory(category);
+        LitemallPage page = LitemallPage.CATEGORY_SEASON.equals(category) && seasonPageResolver != null
+                ? seasonPageResolver.currentPage()
+                : pageMapper.selectActiveByCategory(category);
         return page == null ? null : toPageView(page);
     }
 

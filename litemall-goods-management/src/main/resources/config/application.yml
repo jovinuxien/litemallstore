@@ -359,6 +359,11 @@ litemall:
     hot-quantile: ${LITEMALL_SEASONS_HOT_QUANTILE:0.10}
     featured-quantile: ${LITEMALL_SEASONS_FEATURED_QUANTILE:0.35}
     cron: "0 35 4 * * *"
+    # Calendar-driven season page: true ⇒ /srv/page/season serves the ACTIVE season page whose
+    # rail names the season today falls in (rule windows); no such page ⇒ no season is shown.
+    # false ⇒ the last-activated season page whatever the date. Recreate only, no rebuild.
+    auto-switch-enabled: ${LITEMALL_SEASONS_AUTO_SWITCH:false}
+    zone: ${LITEMALL_SEASONS_ZONE:Europe/Stockholm}
   search-stats:
     enabled: ${LITEMALL_SEARCHSTATS_ENABLED:true}
     cron: "0 45 4 * * *"

@@ -50,6 +50,32 @@ public class LitemallSeasonProperties {
     /** Share that reads {@code featured} or better: the top 35% by default. Always ≥ hotQuantile. */
     private double featuredQuantile = 0.35;
 
+    /**
+     * true ⇒ {@code GET /srv/page/season} serves the active season page whose rail names the
+     * season today's date falls in (per the rule windows); no such page ⇒ no season at all.
+     * false ⇒ the last-activated season page, whatever the date (the behaviour before this knob).
+     */
+    private boolean autoSwitchEnabled = false;
+
+    /** Time zone that decides what "today" is for the season windows. */
+    private String zone = "Europe/Stockholm";
+
+    public boolean isAutoSwitchEnabled() {
+        return autoSwitchEnabled;
+    }
+
+    public void setAutoSwitchEnabled(boolean autoSwitchEnabled) {
+        this.autoSwitchEnabled = autoSwitchEnabled;
+    }
+
+    public String getZone() {
+        return zone;
+    }
+
+    public void setZone(String zone) {
+        this.zone = zone;
+    }
+
     public boolean isEnabled() {
         return enabled;
     }

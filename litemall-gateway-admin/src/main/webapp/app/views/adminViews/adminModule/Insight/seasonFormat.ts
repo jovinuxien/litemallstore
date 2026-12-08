@@ -319,3 +319,52 @@ export const fmtRejections = (rejections?: Record<string, number> | null): strin
 
 /** Tier cuts are null when nothing scored — never render that as 0. */
 export const fmtCut = (v?: number | null): string => (v == null ? '—' : Number(v).toFixed(1));
+
+// ---- season status (which page the storefront shows, and why) ----
+
+export interface SeasonStatusLine {
+  tone: 'ok' | 'warn' | 'info';
+  text: string;
+}
+
+interface StatusLike {
+  today?: string;
+  autoSwitch?: boolean;
+  calendarSeason?: string | null;
+  servedPage?: { id: number; name?: string } | null;
+  reason?: string;
+  pagesBySeason?: Record<string, { id: number; name?: string }[]>;
+}
+
+const pageLabel = (p: { id: number; name?: string }) => `"${p.name || `page ${p.id}`}" (#${p.id})`;
+
+/**
+ * One plain sentence for the Season rules panel. Null when the status could not be read:
+ * the panel then says nothing rather than guessing.
+ */
+export const seasonStatusLine = (status: StatusLike | null | undefined, ruleKeys: string[] = []): SeasonStatusLine | null => {
+  if (!status || !status.reason) return null;
+  const season = status.calendarSeason || null;
+  const served = status.servedPage || null;
+  const withPage = Object.keys(status.pagesBySeason ?? {}).filter(k => (status.pagesBySeason?.[k] ?? []).length > 0);
+  const missing = ruleKeys.filter(k => !withPage.includes(k));
+  const missingNote = missing.length ? ` No active page yet for: ${missing.join(', ')}.` : '';
+  switch (status.reason) {
+    case 'calendar':
+      return served ? { tone: 'ok', text: `Today is in the ${season} window; the storefront shows ${pageLabel(served)}.${missingNote}` } : null;
+    case 'no_page_for_season':
+      return {
+        tone: 'warn',
+        text: `Today is in the ${season} window, but no active season page has its product rail set to ${season}. The storefront shows no season until one is activated.`,
+      };
+    case 'no_season_today':
+      return { tone: 'warn', text: 'No enabled season window contains today, so the storefront shows no season.' };
+    case 'switch_off': {
+      const what = served ? `the last activated season page, ${pageLabel(served)}` : 'no season (no active season page)';
+      const cal = season ? ` By the calendar today is ${season}.` : '';
+      return { tone: 'info', text: `Automatic season switch is off: the storefront shows ${what}.${cal}` };
+    }
+    default:
+      return null;
+  }
+};

@@ -1,7 +1,7 @@
-import { ISeasonRule, useGetSeasonRulesQuery, useUpdateSeasonRuleMutation } from 'app/shared/reducers/private/services/insightApi';
+import { ISeasonRule, useGetSeasonRulesQuery, useGetSeasonStatusQuery, useUpdateSeasonRuleMutation } from 'app/shared/reducers/private/services/insightApi';
 import { errnoMessage, Spinner, Tag } from 'app/views/adminViews/adminModule/_shared/crudUi';
 import { fmtMoney } from 'app/views/adminViews/adminModule/Insight/insightFormat';
-import { splitTerms } from 'app/views/adminViews/adminModule/Insight/seasonFormat';
+import { seasonStatusLine, splitTerms } from 'app/views/adminViews/adminModule/Insight/seasonFormat';
 import SeasonRuleForm from 'app/views/adminViews/adminModule/Insight/SeasonRuleForm';
 import * as React from 'react';
 import { Link } from 'react-router-dom';
@@ -17,6 +17,12 @@ const SeasonRuleList: React.FC = () => {
   const [actionError, setActionError] = React.useState<string | null>(null);
 
   const rules = data ?? [];
+  const { data: status } = useGetSeasonStatusQuery();
+  const statusLine = seasonStatusLine(
+    status,
+    rules.filter(r => r.enabled !== false).map(r => r.seasonKey),
+  );
+  const statusClass = statusLine?.tone === 'warn' ? 'alert-warning' : statusLine?.tone === 'ok' ? 'alert-success' : 'alert-secondary';
   const errStatus = (error as { status?: number | string })?.status;
   const editingRule = rules.find(r => r.seasonKey === editing);
 
@@ -45,6 +51,12 @@ const SeasonRuleList: React.FC = () => {
         Each season is described by its match terms, date window, price band and weights. Changes apply at the next scoring run (04:35 nightly,
         or Run scorer now on the candidates page).
       </p>
+
+      {statusLine && (
+        <div className={`alert ${statusClass}`} data-season-status={status?.reason}>
+          {statusLine.text}
+        </div>
+      )}
 
       {isError && <div className='alert alert-danger'>Failed to load season rules{errStatus ? ` (${errStatus})` : ''}.</div>}
       {actionError && <div className='alert alert-danger'>{actionError}</div>}

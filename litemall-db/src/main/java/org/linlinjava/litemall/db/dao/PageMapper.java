@@ -46,6 +46,15 @@ public interface PageMapper {
     LitemallPage selectActiveByCategory(@Param("category") String category);
 
     /**
+     * EVERY active page of a merchandising category, last-activated first. Loads config.
+     *
+     * <p>Used by the calendar-driven season switch: an admin keeps one page per season active and
+     * the caller picks the one whose rail names the season the date falls in. Same predicate as
+     * {@link #selectActiveByCategory}, without the limit.
+     */
+    List<LitemallPage> selectActiveListByCategory(@Param("category") String category);
+
+    /**
      * Admin list, newest first, WITHOUT the (potentially 64KB) config column.
      * Nullable filters: position, status, category (exact), isTemplate.
      */
