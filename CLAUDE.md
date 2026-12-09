@@ -3367,7 +3367,35 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — calendar-driven season page BUILT 2026-12-08 on `fix/gateway-api` (goods-management + gateway-admin code, switch OFF by default), not merged, not deployed; EU-stock card chip removal + admin EU-stock flag live since 2026-11-29; display currency stage A live since 2026-11-28; stage B not started
+### Worktree: `gateway-api` — calendar-driven season page MERGED 2026-12-09 (master `3393d3ddd`), deploy bundles prepared, NOT shipped, switch OFF; Winter page + winter terms drafted, not applied; display currency stage A live since 2026-11-28; stage B not started
+- **Status 2026-12-09 — SEASON CALENDAR: MERGED, DEPLOY BUNDLES PREPARED, NOT SHIPPED (user: "go
+  ahead").** Master fast-forwarded to `3393d3ddd` (`git push . fix/gateway-api:master`; MAIN's
+  working tree not touched; not pushed to GitHub or the VPS). Both jars built on the workstation in
+  the repo Dockerfile's builder stage from a clean `git archive` (BUILD EXIT 0, SPA assertion OK).
+  - `~/litemall-deploys/goods-season-calendar/` (jar sha256 `8c9c1f44…`; `SeasonCalendar`,
+    `SeasonPageResolver`, `AdminSeasonStatusController`, the yml knob and the new mapper statement
+    found in it; booted alone on dev :8082 with CJ creds unset: Flyway validated 67 / nothing to
+    apply, Started 37 s, `/srv/page/season` errno 642 (dev has no season page), season-status 401,
+    PDP detail 200, the one ERROR line is the absent dev RabbitMQ; stopped). VPS dir
+    `/root/deploy-20261209-goods-season`, rollback tag `pre-20261209`, image `build-3393d3ddd`.
+    `ship.sh` pushes master to `/opt/litemall.git`; deploy.sh aborts 02-05 UTC, when the
+    `LITEMALL_SEASONS_AUTO_SWITCH` passthrough is missing from the VPS compose file, or when
+    `.env.prod` already sets the switch to true. No migration, no `.env.prod` change.
+  - `~/litemall-deploys/gwadmin-season-status/` (jar sha256 `1c6058d5…`, bundle
+    `main.d4f4ff60.js`), VPS dir `/root/deploy-20261209-gwadmin-season`, rollback tag
+    `pre-20261209`. The admin jar was NOT booted on dev. It supersedes `gwadmin-tracking-panel`.
+  - Goods FIRST, then admin; `verify.sh` after each (goods: ~90 s later).
+  - Winter draft, commit `d8f6d64b0`: `litemall-gateway-api/docs/winter-collection.md` (page text,
+    admin steps, apply commands) and `docker-compose/season-terms-winter-2026-12.json`. Terms
+    measured 2026-12-09 on the first page of live `/srv/search` hits: dropped `gift`, `festive`,
+    `decoration`, `heater`; added 13 (snowman, snowflake, santa, reindeer, wreath, garland,
+    christmas tree, string lights, heated, electric blanket, blanket, scarf, gloves); exclusions
+    `-halloween -summer -cooling -sun-protection -beach`. NOT applied; `winter` and `fleece` also
+    bring in men's clothing. ⚠ Activating a Winter page changes the storefront at once even with
+    the switch off (the old rule serves the page activated last).
+  - Order on prod, each on the user's word: ship goods, ship admin, apply winter terms + run the
+    scorer, read the 24 winter products, create + activate the Winter page, then
+    `LITEMALL_SEASONS_AUTO_SWITCH=true` in `.env.prod` + recreate goods-management.
 - **Status 2026-12-08 — SEASON PAGE FOLLOWS THE CALENDAR: BUILT, not merged, not deployed (user ask
   the same day: the storefront still showed "Autumns Deal" in December; plan approved, "show no
   season" chosen for a season without a page).** Finding first: nothing was failing. `GET
