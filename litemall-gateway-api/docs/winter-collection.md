@@ -22,7 +22,7 @@ disappear. So the winter page must be active before the switch is turned on.
    > the sofa, scarves and gloves for the walk, and the small things that make December look
    > like December.
 
-4. Product rail: mode **Season**, season **winter**. Leave the title as "Winter picks".
+4. Product rail: mode **Season**, season **winter**. If the rail has a title that names autumn, change it.
 5. Last text block (page 5 has the placeholder "This the Autumn Deal content."; replace it):
 
    > Stock and prices are checked every night, so this list changes through the season. Delivery
