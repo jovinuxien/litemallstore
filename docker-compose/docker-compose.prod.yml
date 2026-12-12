@@ -458,6 +458,15 @@ services:
       # (EUR,SEK,DKK,NOK,GBP). The store still CHARGES EUR. `EUR` alone = OFF:
       # no selector, no conversion, no ECB fetch. Passthrough added WITH the feature.
       LITEMALL_CURRENCY_DISPLAY: ${LITEMALL_CURRENCY_DISPLAY:-EUR}
+      # Footer social links (Wave 9.1). BLANK = the icon stays hidden; a public page
+      # address shows it, no rebuild. Until 2026-12-12 these had NO passthrough, so a
+      # value in .env.prod never reached the container. Facebook is NOT listed on
+      # purpose: its address is committed in application.yml and a blank env value
+      # here would hide it.
+      LITEMALL_SOCIAL_TIKTOK_URL: ${LITEMALL_SOCIAL_TIKTOK_URL:-}
+      LITEMALL_SOCIAL_INSTAGRAM_URL: ${LITEMALL_SOCIAL_INSTAGRAM_URL:-}
+      LITEMALL_SOCIAL_YOUTUBE_URL: ${LITEMALL_SOCIAL_YOUTUBE_URL:-}
+      LITEMALL_SOCIAL_X_URL: ${LITEMALL_SOCIAL_X_URL:-}
       # Matomo, the self-hosted analytics. BLANK = OFF, which is what prod has been running
       # since launch — the store has had NO page/click analytics at all, so a flat dashboard
       # meant "nothing is counting", not "nobody visited". Only the first-party event log
