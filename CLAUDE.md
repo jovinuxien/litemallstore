@@ -3367,7 +3367,25 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — calendar-driven season page MERGED 2026-12-09 (master `3393d3ddd`), deploy bundles prepared, NOT shipped, switch OFF; Winter page + winter terms drafted, not applied; display currency stage A live since 2026-11-28; stage B not started
+### Worktree: `gateway-api` — calendar-driven season page DEPLOYED to trovemo.com 2026-12-12 05:05–05:08 UTC (goods-management `build-3393d3ddd` + gateway-admin, rollback tags `pre-20261209`), switch OFF; Winter page + winter terms drafted, not applied; category back-link fix proposed, not approved; display currency stage A live since 2026-11-28; stage B not started
+- **Status 2026-12-12 05:08 UTC — SEASON CALENDAR DEPLOYED, SWITCH OFF (user: "go ahead"; run from the
+  session).** The 2026-12-10 02:50 UTC attempt had stopped at the 02-05 UTC guard; this run waited
+  until 05:05. Goods: preflight MemAvailable 5,720 MB, disk 31 G; previous image `3af07193…`
+  (2026-12-06) tagged `pre-20261209`; checkout moved to `3cd639d57`; healthy in 15 s, Started 7.7 s,
+  Flyway validated 66 / nothing applied. `verify.sh`: running jar == shipped, `SeasonCalendar` /
+  `SeasonPageResolver` / `AdminSeasonStatusController` in it, env inside the container
+  AUTO_SWITCH=false ZONE=Europe/Stockholm, 0 ERROR / 0 DEBUG lines, `/srv/page/season` still page 5
+  "Autumns Deal" (switch off), season-status 401 through the admin edge, storefront probes 200,
+  1.43 GiB / 2 GiB (71%). Admin 05:08: previous image `0e41282c…` (2026-11-29) tagged
+  `pre-20261209`, healthy in 15 s, bundle `main.d4f4ff60.js` served and carrying `season-status`,
+  deep links 200, APIs 401, 0 errors, 353 MiB / 1 GiB. Prod has ONE season page (id 5, autumn) and
+  the four rule windows enabled. NOT seen: the status line with a signed-in admin. NOT done, each on
+  the user's word: winter terms + scorer, Winter page (create + activate), then
+  `LITEMALL_SEASONS_AUTO_SWITCH=true` in `.env.prod` + recreate goods-management. Rollback:
+  `bash /root/deploy-20261209-goods-season/rollback.sh` / `…-gwadmin-season/rollback.sh`.
+  Also raised by the user 2026-12-12: a category page (`/category/1036407`) has no way back to the
+  list of all categories — `CategoryTree.tsx` renders the trail's last crumb as text and never links
+  `/search`. Fix proposed (back rows "All categories" + parent, en/sv/da, tests); NOT approved yet.
 - **Status 2026-12-09 — SEASON CALENDAR: MERGED, DEPLOY BUNDLES PREPARED, NOT SHIPPED (user: "go
   ahead").** Master fast-forwarded to `3393d3ddd` (`git push . fix/gateway-api:master`; MAIN's
   working tree not touched; not pushed to GitHub or the VPS). Both jars built on the workstation in
