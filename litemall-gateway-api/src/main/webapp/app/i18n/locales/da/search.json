@@ -4,6 +4,8 @@
     "collapse": "Fold {{name}} sammen",
     "expand": "Fold {{name}} ud",
     "department": "Afdeling",
+    "allCategories": "Alle kategorier",
+    "backTo": "Tilbage til {{name}}",
     "categoryBreadcrumb": "Kategoristi",
     "noSubcategories": "Ingen underkategorier",
     "clearAll": "Ryd alle",

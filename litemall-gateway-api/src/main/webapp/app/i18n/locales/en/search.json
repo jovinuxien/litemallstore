@@ -4,6 +4,8 @@
     "collapse": "Collapse {{name}}",
     "expand": "Expand {{name}}",
     "department": "Department",
+    "allCategories": "All categories",
+    "backTo": "Back to {{name}}",
     "categoryBreadcrumb": "Category breadcrumb",
     "noSubcategories": "No subcategories",
     "clearAll": "Clear all",

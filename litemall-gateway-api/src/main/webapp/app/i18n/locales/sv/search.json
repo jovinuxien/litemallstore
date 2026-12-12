@@ -4,6 +4,8 @@
     "collapse": "Fäll ihop {{name}}",
     "expand": "Fäll ut {{name}}",
     "department": "Avdelning",
+    "allCategories": "Alla kategorier",
+    "backTo": "Tillbaka till {{name}}",
     "categoryBreadcrumb": "Kategorisökväg",
     "noSubcategories": "Inga underkategorier",
     "clearAll": "Rensa alla",

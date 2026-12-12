@@ -71,6 +71,50 @@ describe('CategoryTree children', () => {
 
   it('still renders the breadcrumb of the department itself', async () => {
     renderTree();
-    await waitFor(() => expect(screen.getByText('Home, Garden & Furniture')).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByText(/Home, Garden & Furniture/).length).toBeGreaterThan(0));
+  });
+});
+
+/**
+ * 2026-12-12 — a top-level category page had no way back to the list of all
+ * categories: its trail is one entry, itself, rendered as text.
+ */
+describe('CategoryTree back rows', () => {
+  const topLevel = {
+    category: { id: 1036407, name: 'Sports & Outdoors' },
+    breadcrumb: [{ id: 1036407, name: 'Sports & Outdoors' }],
+    subcategories: [{ id: 1, name: 'Cycling', count: 4 }],
+  };
+
+  it('a top-level category links back to all categories, and to no parent', async () => {
+    renderTree(topLevel);
+    const all = await screen.findByTestId('cattree-back-all');
+    expect(all.getAttribute('href')).toBe('/search');
+    expect(all.textContent).toContain('All categories');
+    expect(screen.queryByTestId('cattree-back-parent')).toBeNull();
+  });
+
+  it('a subcategory links back to its parent and to all categories', async () => {
+    renderTree();
+    const parent = await screen.findByTestId('cattree-back-parent');
+    expect(parent.getAttribute('href')).toBe('/category/1036143');
+    expect(parent.textContent).toContain('Home, Garden & Furniture');
+    expect(screen.getByTestId('cattree-back-all').getAttribute('href')).toBe('/search');
+  });
+
+  it('a lowest-level category keeps both back rows beside "No subcategories"', async () => {
+    renderTree({ ...detail, subcategories: [] });
+    expect(await screen.findByText('No subcategories')).toBeTruthy();
+    expect(screen.getByTestId('cattree-back-all')).toBeTruthy();
+    expect(screen.getByTestId('cattree-back-parent')).toBeTruthy();
+  });
+
+  it('the parent is the entry just above, on a three-level trail', async () => {
+    renderTree({
+      category: { id: 3, name: 'Leaf' },
+      breadcrumb: [{ id: 1, name: 'Root' }, { id: 2, name: 'Middle' }, { id: 3, name: 'Leaf' }],
+      subcategories: [],
+    });
+    expect((await screen.findByTestId('cattree-back-parent')).getAttribute('href')).toBe('/category/2');
   });
 });

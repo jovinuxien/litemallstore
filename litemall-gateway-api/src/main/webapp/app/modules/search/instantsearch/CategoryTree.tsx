@@ -59,6 +59,10 @@ const CategoryTree: React.FC<{ categoryId: string }> = ({ categoryId }) => {
   if (!detail?.category) return null;
 
   const crumbs = detail.breadcrumb ?? [];
+  // The way back up. A top-level category has a one-entry trail whose only entry
+  // is itself (rendered as text), so without these rows the rail offers no route
+  // to the list of all categories, which lives on /search.
+  const parent = crumbs.length > 1 ? crumbs[crumbs.length - 2] : undefined;
   // Wave 26: a child with a measured count of zero is a link into an empty page
   // — the narrowed catalogue leaves several of them under the anchor roots. A
   // child whose count the backend did not measure is kept (absent ≠ empty).
@@ -67,6 +71,21 @@ const CategoryTree: React.FC<{ categoryId: string }> = ({ categoryId }) => {
   return (
     <section className="lm-isearch__facet lm-cattree">
       <h3>{t('rail.department')}</h3>
+
+      <ul className="lm-cattree__back">
+        <li>
+          <Link to="/search" data-testid="cattree-back-all">
+            <span aria-hidden="true">‹</span> {t('rail.allCategories')}
+          </Link>
+        </li>
+        {parent && (
+          <li>
+            <Link to={`/category/${parent.id}`} data-testid="cattree-back-parent" aria-label={t('rail.backTo', { name: parent.name })}>
+              <span aria-hidden="true">‹</span> {parent.name}
+            </Link>
+          </li>
+        )}
+      </ul>
 
       {crumbs.length > 0 && (
         <nav className="lm-cattree__crumbs" aria-label={t('rail.categoryBreadcrumb')}>
