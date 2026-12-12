@@ -3367,7 +3367,32 @@
 - **Wave 14.1 meta catalogue feed: SHIPPED + DEPLOYED** (2026-07-30,
   `c5fdae86f`; live feed validated).
 
-### Worktree: `gateway-api` — calendar-driven season page DEPLOYED to trovemo.com 2026-12-12 05:05–05:08 UTC (goods-management `build-3393d3ddd` + gateway-admin, rollback tags `pre-20261209`), switch OFF; Winter page + winter terms drafted, not applied; category back-link fix proposed, not approved; display currency stage A live since 2026-11-28; stage B not started
+### Worktree: `gateway-api` — category back rows DEPLOYED 2026-12-12 11:50 UTC (image `build-43083c1fc`, rollback tag `pre-20261212`); season calendar DEPLOYED the same day 05:05 UTC, switch OFF, winter terms applied, Winter page not created; social-link passthroughs merged (`d0329e9ef`), not on the VPS, TikTok address awaited; stage B not started
+- **Status 2026-12-12 11:50 UTC — CATEGORY BACK ROWS DEPLOYED; WINTER TERMS APPLIED; SOCIAL PASSTHROUGHS
+  MERGED (each on the user's "go ahead").**
+  - **Back rows** (user report: `/category/1036407` had no way back to the category list). `CategoryTree.tsx`
+    now opens with "‹ All categories" (`/search`) and, below the top level, "‹ <parent>"; strings en/sv/da;
+    jest **71 suites / 570 tests**, tsc 0, `i18n:check` 0. Master `43083c1fc`; jar built on the workstation
+    from a clean `git archive` (sha256 `a1896901…`); bundle `~/litemall-deploys/gwapi-category-back/`, VPS
+    dir `/root/deploy-20261212-gwapi-catback`. Previous image `62e282d6…` (2026-11-29) tagged
+    `pre-20261212`; healthy in 15 s, 0 ERRORs, running jar == shipped, bundle `main.7ef09ccf12bc4b2121e4.js`,
+    probes 200 / 401, 419 MiB / 1 GiB. Real browser against production: top level shows the one row, a
+    subcategory shows both, parent row returns to the top level, "All categories" lands on `/search` with
+    7 root categories, 0 page errors. The VPS checkout was not moved (`3cd639d57`).
+  - **Winter terms** applied with `season-tune.sh terms winter season-terms-winter-2026-12.json` (rules
+    backup under `/root/season-rules-backup-*.json`), scorer run (winter scanned 1,009 / scored 975 /
+    published 342), full reindex 15,955. ⚠ The live `?seasons=winter` list still holds the fish-tank
+    light and the blackboard strip: the 04:35 run of the same day left 80 `auto` rows a same-day re-run
+    does not withdraw (membership = all `auto` rows of the latest day). The rows written by the new terms
+    rank an on-theme top 24 (read in MySQL). Clean after the next 04:35 run PLUS a reindex (the nightly
+    reindex at 03:00 runs before the scorer). RAISED for goods-management: a re-run should retire that
+    day's rows it no longer matches. Winter page and the switch: still not done.
+  - **Social links.** `LITEMALL_SOCIAL_{TIKTOK,INSTAGRAM,YOUTUBE,X}_URL` had NO prod compose passthrough, so
+    a value in `.env.prod` never reached the container; added (`d0329e9ef`, master; Facebook left out on
+    purpose, a blank env value would hide the committed address). Binding proven on the built jar booted
+    locally with the env var set: `/auth/site-config` returned the TikTok address. NOT on the VPS: needs
+    master pushed to `/opt/litemall.git`, the checkout refreshed, the address in `.env.prod` and a
+    gateway-api recreate. Waiting for the user's TikTok address.
 - **Status 2026-12-12 05:08 UTC — SEASON CALENDAR DEPLOYED, SWITCH OFF (user: "go ahead"; run from the
   session).** The 2026-12-10 02:50 UTC attempt had stopped at the 02-05 UTC guard; this run waited
   until 05:05. Goods: preflight MemAvailable 5,720 MB, disk 31 G; previous image `3af07193…`
