@@ -1604,6 +1604,17 @@
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
 ### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets + real CJ freight DEPLOYED to trovemo.com 2026-12-06 20:47 UTC (image `build-4b01f6fed`, rollback tag `pre-20261206`), ALL THREE SWITCHES OFF; `verify.sh` passed; no CJ basket submitted since, so no evidence lines yet
+- **Status 2026-12-20 (later) — MERGED (master `d53e78179`), STOREFRONT BUNDLE PREPARED, NOT
+  SHIPPED; shipping-price plan written, waiting for the user's decision.** Bundle
+  `~/litemall-deploys/gwapi-shipping-line/` (jar from a clean `git archive c7b2b3c23`, sha256
+  `000b78ec…`, headless 21/21 against the bundle inside the jar; VPS dir
+  `/root/deploy-20261220-gwapi-shipline`, rollback tag `pre-20261220`; storefront container only,
+  no env, checkout not moved). `ship.sh` hung at its first ssh: the server accepts the key, then
+  the workstation key agent never signs (key waiting to be unlocked); stopped, nothing reached
+  the VPS. The order half (`ecce98803`) rides the next order deploy. Plan:
+  `litemall-order/docs/plan-shipping-price-2026-12-20.md` (base €3.99, real freight on, free
+  from €40 with a €6.93 cap, new fallback fee for CJ outages; storefront wording first). User
+  report: `doc/checkout-shipping-report-2026-12-20.pdf`. Today's commits are not on GitHub.
 - **Status 2026-12-20 — CHECKOUT SHIPPING LINE CLEANED: BUILT, not merged, not deployed (user ask
   2026-12-19: drop "CJ-fulfilled cart — freight templates do not apply" and the breakdown rows;
   show standard shipping and its cost, changing when another courier is picked).** Two halves:
