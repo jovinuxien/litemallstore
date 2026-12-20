@@ -70,3 +70,19 @@ export const courierDeltaLabel = (upgradeDelta?: number | null): string | null =
   if (!Number.isFinite(delta)) return null;
   return delta > 0.004 ? `+${money(delta)}` : t('checkout:courier.included');
 };
+
+/**
+ * Label of the summary's single shipping line. "Standard shipping" by default; the
+ * courier's own name once the customer has picked one that costs more than the
+ * standard one (a positive server upgradeDelta). Pickup keeps the plain "Shipping".
+ */
+export const shippingLineLabel = (args: {
+  pickup?: boolean;
+  selected?: { logisticName?: string | null; upgradeDelta?: number | null } | null;
+}): string => {
+  if (args.pickup) return t('checkout:summary.shipping');
+  const name = args.selected?.logisticName?.trim();
+  const delta = Number(args.selected?.upgradeDelta);
+  if (name && Number.isFinite(delta) && delta > 0.004) return name;
+  return t('checkout:summary.standardShipping');
+};

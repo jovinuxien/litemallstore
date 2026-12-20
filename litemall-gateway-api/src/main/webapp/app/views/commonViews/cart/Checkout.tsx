@@ -34,7 +34,7 @@ import {
 } from 'app/shared/reducers/orderSlice';
 import { authApi, catalogApi, IAddress, ICombination, ICombinationPink, ICoupon, orderApi, promotionApi, userApi } from 'app/shared/api';
 import { couponPickerLabel } from 'app/shared/util/couponFormat';
-import { courierDeltaLabel, parseSelectlist, unusableReasonLabel, UnusableCoupon } from 'app/shared/util/checkoutHonesty';
+import { courierDeltaLabel, shippingLineLabel, parseSelectlist, unusableReasonLabel, UnusableCoupon } from 'app/shared/util/checkoutHonesty';
 import { chargedNote, money as fmtMoney } from 'app/shared/util/money';
 import { currentCurrency } from 'app/shared/util/currency';
 import { originCountryName } from 'app/shared/util/euStock';
@@ -1113,21 +1113,17 @@ const CheckoutView: React.FC = () => {
   const summaryRows = [
     { label: t('summary.goodsTotal'), value: money(totals?.goodsTotalPrice) },
     {
-      label: t('summary.shipping'),
+      // One line, no working: "Standard shipping" until the customer picks a courier
+      // that costs more, then that courier's name. The amount is the server's figure.
+      label: shippingLineLabel({
+        pickup: isPickup,
+        selected: cjOptions.find(o => o.logisticName === effectiveCjLogistic),
+      }),
       value: totalsLoading || !totals ? '…' : totals.freightPrice > 0 ? money(totals.freightPrice) : t('summary.free'),
       // Brand-teal highlight: shipping is the one summary line the customer can act
       // on (the delivery-option chooser below edits it), so it must not read as muted.
       variant: 'primary' as const,
     },
-    // Wave-4 template breakdown: detail rows only — the charged figure
-    // stays freightPrice (combine-mode max, not the breakdown sum).
-    ...(!quoteLoading && !isPickup
-      ? [...(quotes.local?.breakdown ?? []), ...(quotes.cj?.breakdown ?? [])].map(b => ({
-          label: `· ${b.templateName ?? (b.source === 'SYSTEM_FLAT' ? t('summary.standardShipping') : b.source ?? t('summary.shipping'))}`,
-          value: `${fmtMoney(b.amount)}${b.note ? ` — ${b.note}` : ''}`,
-          variant: 'muted' as const,
-        }))
-      : []),
     ...(shippingFee > 0 && (quotes.local?.freeShippingThreshold ?? quotes.cj?.freeShippingThreshold ?? 0) > 0
       ? [
           {
