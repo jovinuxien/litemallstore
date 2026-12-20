@@ -1604,6 +1604,20 @@
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
 ### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets + real CJ freight DEPLOYED to trovemo.com 2026-12-06 20:47 UTC (image `build-4b01f6fed`, rollback tag `pre-20261206`), ALL THREE SWITCHES OFF; `verify.sh` passed; no CJ basket submitted since, so no evidence lines yet
+- **Status 2026-12-20 12:24 UTC — STOREFRONT HALF OF THE CHECKOUT SHIPPING LINE DEPLOYED (user: "go
+  ahead with the deploy"; ssh worked again, `ship.sh` + `verify.sh` run from the session).**
+  Preflight MemAvailable 5,915 MB, disk 28 G; previous image `9ac09f22…` (2026-12-12) tagged
+  `litemall/gateway-api:pre-20261220`; COPY-only wrap `9e40c03c…`, image jar == shipped jar; ONLY
+  gateway-api recreated: healthy in 15 s, Started 5.3 s, ECB rates loaded, 0 ERRORs. Verify:
+  running jar == shipped, "Standard shipping" / "Standardfrakt" / "Standardfragt" in the bundle,
+  currency env unchanged, probes 200 / 401, bundle `main.d958c2d56efc7c9fba55.js`, 432 MiB / 1 GiB.
+  ⚠ `verify.sh`'s breakdown-renderer check crashed on its own regex (`\u` in a bytes pattern);
+  done by hand with `cmp.sh` in the same VPS dir: old image → new image `.breakdown` 3 → 1,
+  `templateName` 1 → 0. NOT seen: the live checkout in a real browser with a signed-in CJ basket
+  (user-side). The order half (`ecce98803`) is still not deployed; VPS checkout not moved
+  (`524972f6e`); today's commits are not on GitHub or the VPS bare repo. Rollback:
+  `bash /root/deploy-20261220-gwapi-shipline/rollback.sh`. Shipping-price plan: still waiting for
+  the user's decision.
 - **Status 2026-12-20 (later) — MERGED (master `d53e78179`), STOREFRONT BUNDLE PREPARED, NOT
   SHIPPED; shipping-price plan written, waiting for the user's decision.** Bundle
   `~/litemall-deploys/gwapi-shipping-line/` (jar from a clean `git archive c7b2b3c23`, sha256
