@@ -1,4 +1,4 @@
-import { courierDeltaLabel, parseSelectlist, unusableReasonLabel } from './checkoutHonesty';
+import { courierDeltaLabel, shippingLineLabel, parseSelectlist, unusableReasonLabel } from './checkoutHonesty';
 
 describe('parseSelectlist (verbose + legacy tolerance)', () => {
   it('passes the legacy bare array through as usable-only', () => {
@@ -46,5 +46,21 @@ describe('courierDeltaLabel (renders options[].upgradeDelta verbatim)', () => {
     expect(courierDeltaLabel(null)).toBeNull();
     expect(courierDeltaLabel(undefined)).toBeNull();
     expect(courierDeltaLabel(NaN)).toBeNull();
+  });
+});
+
+describe('shippingLineLabel (one summary line, no working shown)', () => {
+  it('reads "Standard shipping" with no courier, the default courier, or an unpriced one', () => {
+    expect(shippingLineLabel({})).toBe('Standard shipping');
+    expect(shippingLineLabel({ selected: { logisticName: 'CJPacket Ordinary', upgradeDelta: 0 } })).toBe('Standard shipping');
+    expect(shippingLineLabel({ selected: { logisticName: 'CJPacket Ordinary', upgradeDelta: null } })).toBe('Standard shipping');
+  });
+
+  it('names the courier once the customer picked one that costs more', () => {
+    expect(shippingLineLabel({ selected: { logisticName: 'DHL Express', upgradeDelta: 3.2 } })).toBe('DHL Express');
+  });
+
+  it('keeps the plain label for store pickup', () => {
+    expect(shippingLineLabel({ pickup: true, selected: { logisticName: 'DHL Express', upgradeDelta: 3.2 } })).toBe('Shipping');
   });
 });

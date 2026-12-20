@@ -3386,6 +3386,23 @@
   `c5fdae86f`; live feed validated).
 
 ### Worktree: `gateway-api` — category back rows DEPLOYED 2026-12-12 11:50 UTC (image `build-43083c1fc`, rollback tag `pre-20261212`); season calendar DEPLOYED the same day 05:05 UTC, switch OFF, winter terms applied, Winter page not created; social-link passthroughs merged (`d0329e9ef`), not on the VPS, TikTok address awaited; stage B not started
+- **Status 2026-12-19 — TIKTOK FOOTER LINK LIVE (user gave `https://www.tiktok.com/@trovemo`).** Master
+  `524972f6e` pushed to `/opt/litemall.git`, VPS checkout moved to it (only the four social passthrough
+  lines differ in compose), `LITEMALL_SOCIAL_TIKTOK_URL` added to `.env.prod` (backup
+  `.env.prod.bak-tiktok-20261219`), ONLY gateway-api recreated (same image, healthy in 20 s, 0 ERRORs).
+  `/auth/site-config` serves `socialTiktokUrl`; a real browser on trovemo.com finds the footer link
+  "Trovemo on TikTok" opening that address in a new tab, 0 page errors. Not checked: that the TikTok
+  page itself exists and links back (profile Website field = user-side). Instagram/YouTube/X still blank.
+- **Status 2026-12-19 07:38 UTC — WINTER PAGE CREATED + ACTIVATED on prod (user: "go ahead with creation
+  and activation of the winter page now").** Through the admin page endpoints on the VPS (machine token,
+  `/root/adm.sh`): page 5 cloned to **page 6 "Winter Deals"** (category season, rail `mode=season`
+  `seasonKey=winter`, text from `litemall-gateway-api/docs/winter-collection.md`), then activated.
+  `https://trovemo.com/srv/page/season` serves page 6 with 24 winter products; the live winter list was
+  read first and is on theme (the two stale rows of 12 Dec are gone). Page 5 "Autumns Deal" is still
+  active too (not touched); page 6 is served because it was activated last. NOT done: the calendar
+  switch (`LITEMALL_SEASONS_AUTO_SWITCH` still false); not seen in a real browser. The intro text names
+  lights, heated throws, scarves and gloves while today's 24 are mostly men's fleece and Christmas
+  knitwear plus pet coats.
 - **Status 2026-12-12 11:50 UTC — CATEGORY BACK ROWS DEPLOYED; WINTER TERMS APPLIED; SOCIAL PASSTHROUGHS
   MERGED (each on the user's "go ahead").**
   - **Back rows** (user report: `/category/1036407` had no way back to the category list). `CategoryTree.tsx`
