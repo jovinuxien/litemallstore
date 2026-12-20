@@ -106,9 +106,15 @@ public class FreightQuoteDtoResponse {
         private final BigDecimal amount;
         private final String note;
 
+        /**
+         * The note of a flat-rule or free-minimum entry says WHY the calculator took that
+         * branch ("CJ-fulfilled cart — freight templates do not apply"). That is for the
+         * service log, not for a customer, so it is not sent; a template entry keeps its note.
+         */
         static BreakdownItem from(FreightCalculationService.BreakdownEntry entry) {
+            boolean template = FreightCalculationService.SOURCE_TEMPLATE.equals(entry.getSource());
             return new BreakdownItem(entry.getTemplateId(), entry.getTemplateName(),
-                    entry.getSource(), entry.getAmount(), entry.getNote());
+                    entry.getSource(), entry.getAmount(), template ? entry.getNote() : null);
         }
     }
 
