@@ -1604,6 +1604,24 @@
 >   Off-sale goods must stay viewable but unbuyable — don't weaken this.
 
 ### Worktree: `order` — multi-origin CJ shipping + refusal of undeliverable baskets + real CJ freight DEPLOYED to trovemo.com 2026-12-06 20:47 UTC (image `build-4b01f6fed`, rollback tag `pre-20261206`), ALL THREE SWITCHES OFF; `verify.sh` passed; no CJ basket submitted since, so no evidence lines yet
+- **Status 2026-12-20 — CHECKOUT SHIPPING LINE CLEANED: BUILT, not merged, not deployed (user ask
+  2026-12-19: drop "CJ-fulfilled cart — freight templates do not apply" and the breakdown rows;
+  show standard shipping and its cost, changing when another courier is picked).** Two halves:
+  order `ecce98803` on `fix/order` (`FreightQuoteDtoResponse.BreakdownItem` sends a note only for
+  TEMPLATE entries; flat-rule and free-minimum notes stay in the log) and storefront `9d92b5b39` +
+  harness `c7b2b3c23` on `fix/gateway-api` (built in that worktree because the storefront
+  toolchain is installed only there; summary shows ONE shipping line via `shippingLineLabel` in
+  `checkoutHonesty.ts`: "Standard shipping", or the courier's name once one with a positive
+  `upgradeDelta` is picked; breakdown rows removed; the "free shipping on orders over" row kept).
+  The storefront half alone removes the text, so it can ship without the order container.
+  Order suite **525 run / 0 failures** (+3); storefront jest **71 suites / 573 tests**, tsc 0,
+  `i18n:check` 0 (it reordered `checkout.json`, committed), prod build clean; headless run of the
+  built bundle `docs/headless/checkout-shipping-line/` (stub :4312, stub still sends the old
+  note) **21/21, 0 page errors** in en/sv/da. No migration, no env.
+  Open user decision, shipping price (52 kr / free from 570 kr = flat €6.93 / €76.21): the
+  2026-11-15 probe (`findings-freight-probe-2026-11-15.md`) already measured CJ's price — flat
+  fee covers parcels under 250 g only (median €4.92), 250 g–1 kg median €9.26, above 1 kg never;
+  products over the free threshold cost €70+ to ship. No new probe was run.
 - **NEXT TASK (saved 2026-12-06 at the user's request; nothing here is approved to run without
   their word):** (1) read the prod evidence — `docker logs litemall-prod-order-1 2>&1 | grep -E
   'CJ basket undeliverable|CJ freight for user|offered no logistics'`; no lines means no CJ basket
